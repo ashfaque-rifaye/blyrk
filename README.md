@@ -102,6 +102,20 @@ All scenario lines, companies and officials are fictional and written for Blyrk;
 | **Done** | Fill price, "posted to Telegram" | tap = undo (5 s) |
 | **Recap** | Signals, trades, P&L · saved to Notion | double-tap = exit |
 
+### Ticker lens: analyze a US stock, then trade it by voice
+
+Say **"Analyze Nvidia"** and the lens shows real market data (Yahoo Finance public chart API): price and change, an intraday chart with VWAP (drawn as an image on the lens), RSI, trend (20 vs 50 bars), the day's range, support and resistance, volume vs. average, realized volatility, and a one-line read from Claude that describes the numbers and never recommends a trade.
+
+Then speak the order, on any instrument:
+
+| Say | Lens shows before you confirm | Reflex Guard |
+|---|---|---|
+| "Buy two Nvidia puts, one forty five strike, expiring next Friday" | `BUY 2 NVDA 145P 12/04` · premium from Black-Scholes on live realized vol · cost and **max loss** | size, pace, defined risk, drift |
+| "Short one micro Nasdaq future" | `SHORT 1 MNQ Dec` · live front-month price · $ per point · notional | micro contracts only (max 2), pace, stop, drift |
+| "Short 20 shares of Tesla" | price, notional, "risk: unlimited, stop advised" | size, pace, drift |
+
+One press of the R1 ring confirms; the paper broker fills at a fresh price, posts a Telegram card and writes the audit trail. Naked short options are blocked.
+
 ### The R1 ring
 
 Every lens input works from the **Even Realities R1** ring as well as the glasses' touch pads: **press** to act, **swipe** to skip a signal or cancel a trigger countdown, **hold** to talk (orders, notes, new word triggers), **double press** to end the session and save the journal.
