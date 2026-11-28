@@ -136,12 +136,12 @@ const STT_INSTRUCTION =
   'If there is no intelligible speech, output nothing.'
 
 /** Transcribe with Gemini (AI Studio, then Vertex), then an OpenAI-compatible endpoint if configured. */
-export async function transcribeAudio(audio: Buffer, mime: string, hint?: string): Promise<string> {
+export async function transcribeAudio(audio: Buffer, mime: string, hint?: string, maxTokens = 300): Promise<string> {
   let lastErr: unknown = new Error('No speech-to-text provider configured')
   for (const name of config.sttOrder) {
     try {
-      if (name === 'gemini-studio' && studio) return await geminiTranscribe(studio, 'gemini-studio', ENDPOINT.studio, audio, mime, hint)
-      if (name === 'gemini-vertex' && vertex) return await geminiTranscribe(vertex, 'gemini-vertex', ENDPOINT.vertex, audio, mime, hint)
+      if (name === 'gemini-studio' && studio) return await geminiTranscribe(studio, 'gemini-studio', ENDPOINT.studio, audio, mime, hint, maxTokens)
+      if (name === 'gemini-vertex' && vertex) return await geminiTranscribe(vertex, 'gemini-vertex', ENDPOINT.vertex, audio, mime, hint, maxTokens)
       if (name === 'openai-compat' && has.openaiStt()) return await openaiTranscribe(audio, mime, hint)
     } catch (err) {
       if (err instanceof BudgetExceeded) throw err
@@ -152,7 +152,7 @@ export async function transcribeAudio(audio: Buffer, mime: string, hint?: string
   throw lastErr
 }
 
-async function geminiTranscribe(ai: GoogleGenAI, provider: Provider, endpoint: string, audio: Buffer, mime: string, hint?: string) {
+async function geminiTranscribe(ai: GoogleGenAI, provider: Provider, endpoint: string, audio: Buffer, mime: string, hint?: string, maxTokens = 300) {
   const model = geminiModel(provider)
   assertModelAllowed(model)
   preflight(endpoint)
@@ -169,7 +169,7 @@ async function geminiTranscribe(ai: GoogleGenAI, provider: Provider, endpoint: s
           ],
         },
       ],
-      config: { maxOutputTokens: 300, thinkingConfig: thinking(model), abortSignal: AbortSignal.timeout(20_000) },
+      config: { maxOutputTokens: maxTokens, thinkingConfig: thinking(model), abortSignal: AbortSignal.timeout(60_000) },
     })
     record({ provider, endpoint, model, task: 'stt', ...geminiUsage(res), latencyMs: Date.now() - t0, ok: true })
     return (res.text ?? '').trim()

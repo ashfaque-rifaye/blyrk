@@ -62,7 +62,7 @@ export const config = {
   notionPlaybookPageId: env('NOTION_PLAYBOOK_PAGE_ID'),
 
   // Reflex Guard: pre-trade checks.
-  guardMaxOrderQty: num('GUARD_MAX_ORDER_QTY', 0.05),
+  guardMaxOrderUsd: num('GUARD_MAX_ORDER_USD', 5000),
   guardMaxTradesPerMin: num('GUARD_MAX_TRADES_PER_MIN', 3),
   guardMaxDriftPct: num('GUARD_MAX_DRIFT_PCT', 0.8),
   guardMaxSessionLossUsd: num('GUARD_MAX_SESSION_LOSS_USD', 100),

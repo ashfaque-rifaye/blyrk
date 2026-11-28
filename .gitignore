@@ -24,3 +24,9 @@ Thumbs.db
 # AI usage ledger (local)
 server/usage.json
 server/out/
+
+# Generated per-line audio and intermediate files
+server/public/audio/*/[0-9]*.wav
+server/public/audio/*/*.mp3
+video/assets/test/
+video/out/

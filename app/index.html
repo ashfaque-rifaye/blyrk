@@ -8,28 +8,41 @@
       html, body {
         margin: 0;
         height: 100%;
-        /* ER brand dark-theme surface (#232323) + Neutral-200 text (#E5E5E5). */
-        background: #232323;
-        color: #E5E5E5;
-        font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-        /* Kill WebView zoom + iOS auto-sizing + rubber-band scroll. */
+        background: #070a08;
+        color: #e5efe8;
+        font: 15px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
         touch-action: manipulation;
         -webkit-text-size-adjust: 100%;
         overscroll-behavior: none;
       }
-      #app {
-        display: flex;
-        height: 100%;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-        box-sizing: border-box;
-        text-align: center;
-      }
+      main { display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 20px 18px; box-sizing: border-box; }
+      header { display: flex; align-items: center; gap: 10px; }
+      header svg { width: 34px; height: 34px; filter: drop-shadow(0 0 6px rgba(61,255,122,.5)); }
+      header b { font-size: 22px; letter-spacing: .08em; }
+      #app { color: #7fa08a; font-size: 12px; }
+      #event { font-size: 13px; color: #9fc3aa; letter-spacing: .06em; text-transform: uppercase; }
+      #feed { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+      #feed p { margin: 0; padding: 8px 10px; border-left: 2px solid #1d3326; background: #0c120e; border-radius: 4px; }
+      #feed p b { color: #3dff7a; font-weight: 600; margin-right: 6px; font-size: 12px; }
+      button { font: inherit; color: #e5efe8; background: #13201a; border: 1px solid #24402f; border-radius: 10px; padding: 12px; }
     </style>
   </head>
   <body>
-    <div id="app">Companion app is running. Check the glasses display.</div>
+    <main>
+      <header>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#3DFF7A" stroke-linecap="round" stroke-linejoin="round">
+          <g transform="translate(2.5 -0.6)">
+            <path d="M5 21V4.2" stroke-width="2.6" /><path d="M1.9 7.3 5 4.2l3.1 3.1" stroke-width="2.6" />
+            <path d="M5 10.6h6.9a5.2 5.2 0 0 1 0 10.4H5" stroke-width="2.6" /><path d="M8.6 14.7v2.2M11.1 13.4v4.8M13.6 14.4v2.8" stroke-width="1.7" />
+          </g>
+        </svg>
+        <b>BLYRK</b>
+      </header>
+      <div id="app">Companion is running. Look at your glasses.</div>
+      <div id="event"></div>
+      <div id="feed"></div>
+      <button id="sound" type="button">Play event audio on this phone</button>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

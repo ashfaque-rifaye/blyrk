@@ -1,0 +1,14 @@
+{
+  "name": "blyrk-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "tsx render.ts"
+  },
+  "dependencies": {
+    "@types/node": "^26.6.11",
+    "puppeteer-core": "^25.19.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

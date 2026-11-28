@@ -49,6 +49,11 @@ export interface Snapshot {
   clock: number
   replay: boolean
   symbol: string
+  base: string
+  scenarioId: string
+  scenarioTitle: string
+  scenarios: { id: string; name: string; base: string }[]
+  tour: boolean
   price: number
   changePct: number
   position: { qty: number; entry: number }
@@ -62,7 +67,7 @@ export interface Snapshot {
 
 export type ServerEvent =
   | { type: 'snapshot'; snapshot: Snapshot }
-  | { type: 'caption'; who: string; text: string; at: number }
+  | { type: 'caption'; who: string; text: string; at: number; audio?: string }
   | { type: 'signal'; signal: Signal }
   | { type: 'trade'; trade: Trade; telegram: boolean }
   | { type: 'note'; text: string; at: number }
@@ -106,7 +111,9 @@ async function post<T = any>(path: string, body?: unknown, raw?: Uint8Array): Pr
 
 export const api = {
   warm: () => post<{ snapshot: Snapshot }>('/api/warm'),
-  start: (source: 'demo' | 'mic') => post<{ snapshot: Snapshot }>('/api/session/start', { source }),
+  start: (source: 'demo' | 'mic', scenario?: string, tour = false) =>
+    post<{ snapshot: Snapshot }>('/api/session/start', { source, scenario, tour }),
+  select: (id: string) => post('/api/scenario', { id }),
   end: () => post('/api/session/end'),
   executeSignal: (id: string) => post<{ trade: Trade }>(`/api/signal/${id}/execute`),
   order: (a: SuggestedAction) => post<{ trade: Trade }>('/api/order', a),

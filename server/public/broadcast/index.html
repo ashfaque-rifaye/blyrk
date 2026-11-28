@@ -129,6 +129,7 @@
   const clock = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0')
   let speak = false
   let lastSnap = null
+  let track = null // the scenario's voiced take, when available
 
   // Optional: the browser reads the event aloud so a screen recording has audio.
   $('voice').onclick = () => {
@@ -137,7 +138,7 @@
     if (speak) speechSynthesis.speak(new SpeechSynthesisUtterance('Audio on.'))
   }
   function say(who, text) {
-    if (!speak || !('speechSynthesis' in window)) return
+    if (!speak || track || !('speechSynthesis' in window)) return
     const u = new SpeechSynthesisUtterance(text)
     const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'))
     if (voices.length) u.voice = who === 'REPORTER' ? voices[Math.min(1, voices.length - 1)] : voices[0]
@@ -163,10 +164,10 @@
 
   function onSnap(s) {
     lastSnap = s
-    $('event').textContent = `${s.eventName.toUpperCase()}${s.replay ? ' · REPLAY' : ''} · ${clock(s.clock)}`
+    $('event').textContent = `${(s.scenarioTitle || s.eventName).toUpperCase()}${s.replay ? ' · REPLAY' : ''} · ${clock(s.clock)}`
     const c = s.changePct
-    $('ticker').innerHTML = `BTC ${fmt(s.price)}<small class="${c < 0 ? 'down' : 'up'}">${c < 0 ? '▼' : '▲'}${Math.abs(c).toFixed(2)}%</small>`
-    $('pos').textContent = `${s.position.qty} BTC`
+    $('ticker').innerHTML = `${s.base || 'BTC'} ${fmt(s.price)}<small class="${c < 0 ? 'down' : 'up'}">${c < 0 ? '▼' : '▲'}${Math.abs(c).toFixed(2)}%</small>`
+    $('pos').textContent = `${s.position.qty} ${s.base || 'BTC'}`
     $('pnl').textContent = usd(s.pnl)
     $('pnl').className = s.pnl < 0 ? 'down' : 'up'
     $('armed').textContent = s.armed.length
@@ -180,8 +181,16 @@
   es.onmessage = m => {
     const e = JSON.parse(m.data)
     switch (e.type) {
-      case 'snapshot': onSnap(e.snapshot); break
+      case 'snapshot':
+        if (e.snapshot.status !== 'live' && track) { track.pause(); track = null }
+        onSnap(e.snapshot)
+        break
       case 'caption':
+        if (e.audio && speak) {
+          try { track?.pause() } catch {}
+          track = new Audio(e.audio)
+          track.play().catch(() => {})
+        }
         $('who').textContent = e.who
         $('said').textContent = e.text
         say(e.who, e.text)

@@ -54,6 +54,11 @@ export interface Snapshot {
   clock: number
   replay: boolean
   symbol: string
+  base: string
+  scenarioId: string
+  scenarioTitle: string
+  scenarios: { id: string; name: string; base: string }[]
+  tour: boolean
   price: number
   changePct: number
   position: { qty: number; entry: number }
@@ -67,7 +72,7 @@ export interface Snapshot {
 
 export type BusEvent =
   | { type: 'snapshot'; snapshot: Snapshot }
-  | { type: 'caption'; who: string; text: string; at: number }
+  | { type: 'caption'; who: string; text: string; at: number; audio?: string }
   | { type: 'signal'; signal: Signal }
   | { type: 'trade'; trade: Trade; telegram: boolean }
   | { type: 'note'; text: string; at: number }

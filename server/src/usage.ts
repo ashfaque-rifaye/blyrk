@@ -14,6 +14,12 @@ const PRICES: Record<string, { in: number; audioIn?: number; out: number }> = {
   'gemini-3.1-flash-lite': { in: 0.25, audioIn: 0.5, out: 1.5 },
   'gemini-3.5-flash-lite': { in: 0.3, audioIn: 0.3, out: 2.5 },
   'gemini-2.5-flash': { in: 0.3, audioIn: 1.0, out: 2.5 },
+  // Media for the demo video (output = audio / image tokens).
+  'gemini-3.8-flash-tts': { in: 0.5, out: 9.0 },
+  'gemini-2.5-flash-preview-tts': { in: 0.5, out: 10.0 },
+  'gemini-3.1-flash-tts-preview': { in: 1.0, out: 20.0 },
+  'gemini-3.8-flash-lite-tts': { in: 0.5, out: 6.0 },
+  'gemini-nano-banana-2.1': { in: 1.5, out: 30.0 },
 }
 
 export interface CallRecord {
@@ -21,7 +27,7 @@ export interface CallRecord {
   provider: 'anthropic' | 'gemini-studio' | 'gemini-vertex' | 'openai-compat'
   endpoint: string // host, e.g. generativelanguage.googleapis.com
   model: string
-  task: string // signal | command | recap | stt
+  task: string // signal | command | recap | stt | tts | image | eval
   inputTokens: number
   audioTokens: number
   outputTokens: number // includes thinking tokens (billed as output)

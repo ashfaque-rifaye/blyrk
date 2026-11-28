@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { emit, type Signal, type Snapshot, type SuggestedAction, type Trade, type Trigger } from './bus.js'
 import { config, has } from './config.js'
-import { DEMO_EVENT_NAME, DEMO_SCRIPT } from './demo.js'
+import { scenario, scriptOf, SCENARIOS, type Scenario, type ScriptLine } from './scenarios.js'
 import { ticker, marketOrder } from './binance.js'
 import { detectSignal, parseCommand, recap, ascii } from './analyst.js'
 import { transcribe, pcmToWav, pcmLevel, isNoise } from './stt.js'
@@ -12,6 +12,7 @@ import { totalCost } from './usage.js'
 
 const shortId = () => randomUUID().slice(0, 8)
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5
+const roundTo = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d
 const usd = (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`
 const px = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
@@ -28,14 +29,17 @@ export class GuardError extends Error {}
 class Session {
   status: Snapshot['status'] = 'idle'
   source: Snapshot['source'] = 'demo'
-  eventName = DEMO_EVENT_NAME
+  sc: Scenario = scenario()
+  script: ScriptLine[] = []
+  tour = false
+  eventName = this.sc.name
   startedAt = 0
   basePrice = 0
   price = 0
   dayChangePct = 0
   replayPct = 0
-  position = { qty: config.startPositionQty, entry: config.startEntryPrice }
-  startQty = config.startPositionQty
+  position = { qty: this.sc.startQty, entry: config.startEntryPrice }
+  startQty = this.sc.startQty
   realized = 0
   entry0 = 0 // entry price of the starting position, for "vs. holding"
   tone = 0
@@ -60,6 +64,9 @@ class Session {
   get pnl() {
     return this.realized + (this.price - this.position.entry) * this.position.qty
   }
+  q(n: number) {
+    return roundTo(n, this.sc.qtyDecimals)
+  }
   get armed() {
     return this.triggers.filter(t => !t.firedAt)
   }
@@ -71,7 +78,12 @@ class Session {
       eventName: this.eventName,
       clock: Math.round(this.clock),
       replay: this.replay,
-      symbol: config.symbol,
+      symbol: this.sc.symbol,
+      base: this.sc.base,
+      scenarioId: this.sc.id,
+      scenarioTitle: this.sc.title,
+      scenarios: SCENARIOS.map(x => ({ id: x.id, name: x.name, base: x.base })),
+      tour: this.tour,
       price: this.price,
       // During a replay the tape follows the script; otherwise it's the real 24h change.
       changePct: this.replay && this.status === 'live' ? this.replayPct : this.dayChangePct,
@@ -99,7 +111,7 @@ class Session {
 
   async refreshPrice() {
     try {
-      const t = await ticker()
+      const t = await ticker(this.sc.symbol)
       this.dayChangePct = t.changePct
       if (!this.replay || !this.basePrice) this.price = t.price
       if (!this.basePrice) this.basePrice = t.price
@@ -109,12 +121,26 @@ class Session {
     }
   }
 
-  async start(source: 'demo' | 'mic', eventName?: string) {
+  /** Select a scenario while idle (Home shows its asset and position). */
+  async select(id: string) {
+    if (this.status === 'live') return
+    this.sc = scenario(id)
+    this.eventName = this.sc.name
+    Object.assign(this, { basePrice: 0, price: 0, position: { qty: this.sc.startQty, entry: config.startEntryPrice }, startQty: this.sc.startQty })
+    await this.refreshPrice()
+    emit({ type: 'snapshot', snapshot: this.snapshot() })
+  }
+
+  async start(source: 'demo' | 'mic', eventName?: string, scenarioId?: string, tour = false) {
     this.stop()
+    const sc = scenarioId ? scenario(scenarioId) : this.sc
     Object.assign(this, {
+      sc,
+      script: scriptOf(sc),
+      tour,
       status: 'live',
       source,
-      eventName: eventName || (source === 'demo' ? DEMO_EVENT_NAME : 'Live audio'),
+      eventName: eventName || (source === 'demo' ? sc.name : 'Live audio'),
       startedAt: Date.now(),
       basePrice: 0,
       replayPct: 0,
@@ -125,13 +151,14 @@ class Session {
       trades: [],
       notes: [],
       scriptIdx: 0,
-      position: { qty: config.startPositionQty, entry: config.startEntryPrice },
-      startQty: config.startPositionQty,
+      price: 0,
+      position: { qty: sc.startQty, entry: config.startEntryPrice },
+      startQty: sc.startQty,
     })
     // Word triggers from the Notion playbook (or the built-in playbook) arm at session start.
     // Triggers armed by voice before the session (status idle) are kept.
     const carried = this.triggers.filter(t => !t.firedAt && t.source === 'voice')
-    this.triggers = [...(await loadPlaybook()), ...carried]
+    this.triggers = [...(await loadPlaybook(sc.playbook)), ...carried]
     await this.refreshPrice()
     this.position.entry ||= this.price
     // In a replay we anchor the entry slightly below the live price so the
@@ -179,10 +206,10 @@ class Session {
   /** Replay: the session stays open after the script ends until the wearer ends it. */
   private playScript() {
     const t = this.clock
-    while (this.scriptIdx < DEMO_SCRIPT.length && DEMO_SCRIPT[this.scriptIdx].at <= t) {
-      const line = DEMO_SCRIPT[this.scriptIdx++]
+    while (this.scriptIdx < this.script.length && this.script[this.scriptIdx].at <= t) {
+      const line = this.script[this.scriptIdx++]
       if (line.pct !== undefined) this.replayPct = line.pct
-      this.addCaption(line.who, line.text)
+      this.addCaption(line.who, line.text, line.audio)
     }
   }
 
@@ -190,13 +217,14 @@ class Session {
   // Captions → signals (+ word triggers, tone)
   // -------------------------------------------------------------------------
 
-  addCaption(who: string, raw: string) {
+  addCaption(who: string, raw: string, audio?: string) {
     const text = ascii(raw).trim()
     if (!text) return
     const c = { who, text, at: Math.round(this.clock) }
     this.captions.push(c)
-    emit({ type: 'caption', ...c })
-    if (who !== 'REPORTER') this.queueAnalysis(c)
+    emit({ type: 'caption', ...c, audio })
+    // Questions from the floor are context, not news.
+    if (!/REPORTER|ANCHOR|HOST/.test(who)) this.queueAnalysis(c)
   }
 
   private queueAnalysis(c: Caption) {
@@ -261,17 +289,17 @@ class Session {
     const qty = this.position.qty
     if (bearish(direction) && qty > 0) {
       const frac = strength >= 3 ? 0.5 : 0.25
-      return { side: 'SELL', qty: round5(qty * frac), label: `Hedge ${frac * 100}%` }
+      return { side: 'SELL', qty: this.q(qty * frac), label: `Hedge ${frac * 100}%` }
     }
     if (!bearish(direction) && strength >= 2 && qty < this.startQty) {
-      const add = round5(this.startQty - qty)
+      const add = this.q(this.startQty - qty)
       return { side: 'BUY', qty: add, label: `Re-add ${add}` }
     }
     return null
   }
 
   private triggerAction(t: Trigger): SuggestedAction | null {
-    const qty = round5(t.side === 'SELL' ? this.position.qty * t.fraction : this.startQty * t.fraction)
+    const qty = this.q(t.side === 'SELL' ? this.position.qty * t.fraction : this.startQty * t.fraction)
     if (qty <= 0) return null
     return { side: t.side, qty, label: `${t.side === 'SELL' ? 'Sell' : 'Buy'} ${Math.round(t.fraction * 100)}%` }
   }
@@ -300,7 +328,8 @@ class Session {
       throw new GuardError(msg)
     }
     const passed: string[] = []
-    if (qty > config.guardMaxOrderQty) fail(`size ${qty} > max ${config.guardMaxOrderQty}`)
+    const notional = qty * this.price
+    if (notional > config.guardMaxOrderUsd) fail(`order $${Math.round(notional)} > max $${config.guardMaxOrderUsd}`)
     passed.push('size')
     const recent = this.trades.filter(t => this.clock - t.at < 60 && !t.reason.startsWith('Undo')).length
     if (recent >= config.guardMaxTradesPerMin) fail(`${recent} trades in 60s, cool down`)
@@ -321,7 +350,7 @@ class Session {
     reason: string,
     opts: { quote?: string; signal?: Signal; skipGuard?: boolean } = {},
   ): Promise<Trade> {
-    qty = round5(Math.min(qty, side === 'SELL' ? this.position.qty : qty))
+    qty = this.q(Math.min(qty, side === 'SELL' ? this.position.qty : qty))
     if (qty <= 0) throw new Error('Nothing to trade')
     const guard = opts.skipGuard ? ['undo'] : this.guard(side, qty, opts.signal)
 
@@ -330,7 +359,7 @@ class Session {
     let price = this.price
     if (has.binance()) {
       try {
-        const fill = await marketOrder(side, qty)
+        const fill = await marketOrder(this.sc.symbol, side, qty, this.sc.qtyDecimals)
         venue = 'binance-testnet'
         orderId = fill.orderId
         // In a replay the tape is scripted, so we book at the replay mark;
@@ -358,7 +387,7 @@ class Session {
     const trig = opts.signal?.trigger
     const telegram = await sendCard(
       [
-        `<b>${side === 'SELL' ? '🔻' : '🟢'} ${side} ${qty} ${config.symbol.replace('USDT', '')}</b> @ ${px(price)}`,
+        `<b>${side === 'SELL' ? '🔻' : '🟢'} ${side} ${qty} ${this.sc.base}</b> @ ${px(price)}`,
         opts.quote ? `🎙 <i>"${tg.esc(opts.quote)}"</i>` : '',
         trig ? `⚡ Word trigger: <i>if ${tg.esc(trig.when)}</i>` : '',
         `${tg.esc(this.eventName)} · ${fmtClock(trade.at)} · ${tg.esc(reason)}`,
@@ -378,11 +407,11 @@ class Session {
   private applyFill(side: 'BUY' | 'SELL', qty: number, price: number) {
     if (side === 'SELL') {
       this.realized += (price - this.position.entry) * qty
-      this.position.qty = round5(this.position.qty - qty)
+      this.position.qty = this.q(this.position.qty - qty)
     } else {
       const total = this.position.qty + qty
       this.position.entry = total > 0 ? (this.position.entry * this.position.qty + price * qty) / total : price
-      this.position.qty = round5(total)
+      this.position.qty = this.q(total)
     }
   }
 
@@ -447,13 +476,13 @@ class Session {
         message = q > 0 ? `Sell all ${q}?` : 'Already flat'
         break
       case 'sell': {
-        const qty = round5(cmd.quantity || q * (cmd.fraction_of_position || 0.5))
+        const qty = this.q(cmd.quantity || q * (cmd.fraction_of_position || 0.5))
         action = qty > 0 && q > 0 ? { side: 'SELL', qty: Math.min(qty, q), label: `Sell ${Math.min(qty, q)}` } : null
         message = action ? `${action.label}?` : 'No position to sell'
         break
       }
       case 'buy': {
-        const qty = round5(cmd.quantity || this.startQty * (cmd.fraction_of_position || 0.2))
+        const qty = this.q(cmd.quantity || this.startQty * (cmd.fraction_of_position || 0.2))
         action = { side: 'BUY', qty, label: `Buy ${qty}` }
         message = `${action.label}?`
         break
@@ -529,7 +558,7 @@ class Session {
       `if every signal followed: ${usd(al.followAll)} vs hold`,
     ]
     const timeline = [
-      `Event: ${this.eventName}. Symbol ${config.symbol}. Start position ${this.startQty} BTC long.`,
+      `Event: ${this.sc.title}. Symbol ${this.sc.symbol}. Start position ${this.startQty} ${this.sc.base} long.`,
       ...this.triggers.map(t => `ARMED (${t.source}): if ${t.when} -> ${t.side} ${t.fraction * 100}%${t.firedAt !== undefined ? ` [fired ${fmtClock(t.firedAt)}]` : ''}`),
       ...this.captions.map(c => `[${fmtClock(c.at)}] ${c.who}: ${c.text}`),
       ...this.signals.map(s => `[${fmtClock(s.at)}] SIGNAL ${s.direction} (${s.strength}): ${s.headline} — "${s.quote}"`),

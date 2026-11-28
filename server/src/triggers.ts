@@ -25,11 +25,13 @@ export function parsePlaybookLine(line: string, source: Trigger['source'], at = 
   }
 }
 
-/** Triggers from the Notion playbook page, or the built-in playbook. */
-export async function loadPlaybook(): Promise<Trigger[]> {
-  const lines = await readPlaybookLines()
-  const source: Trigger['source'] = lines ? 'notion' : 'playbook'
-  return (lines ?? DEFAULT_PLAYBOOK).map(l => parsePlaybookLine(l, source)).filter((t): t is Trigger => !!t)
+/** The scenario's playbook plus every rule on the trader's Notion playbook page. */
+export async function loadPlaybook(scenarioLines: string[] = DEFAULT_PLAYBOOK): Promise<Trigger[]> {
+  const notion = (await readPlaybookLines()) ?? []
+  return [
+    ...scenarioLines.map(l => parsePlaybookLine(l, 'playbook')),
+    ...notion.map(l => parsePlaybookLine(l, 'notion')),
+  ].filter((t): t is Trigger => !!t)
 }
 
 const STOP = new Set(['the', 'they', 'that', 'this', 'with', 'from', 'about', 'their', 'there', 'will', 'would', 'says', 'said', 'chair', 'rate'])

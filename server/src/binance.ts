@@ -15,10 +15,10 @@ async function getJson(url: string) {
 }
 
 /** Last price + 24h change. Testnet first (same venue as orders), mainnet public data as fallback. */
-export async function ticker(): Promise<Ticker> {
+export async function ticker(symbol = config.symbol): Promise<Ticker> {
   for (const base of [config.binanceBaseUrl, PUBLIC_FALLBACK]) {
     try {
-      const j = await getJson(`${base}/api/v3/ticker/24hr?symbol=${config.symbol}`)
+      const j = await getJson(`${base}/api/v3/ticker/24hr?symbol=${symbol}`)
       return { price: Number(j.lastPrice), changePct: Number(j.priceChangePercent) }
     } catch {
       /* try next */
@@ -38,13 +38,13 @@ export interface Fill {
 }
 
 /** MARKET order on Binance Spot Testnet. Throws if keys are missing or the order is rejected. */
-export async function marketOrder(side: 'BUY' | 'SELL', qty: number): Promise<Fill> {
+export async function marketOrder(symbol: string, side: 'BUY' | 'SELL', qty: number, decimals = 5): Promise<Fill> {
   if (!has.binance()) throw new Error('Binance testnet keys not configured')
   const params = new URLSearchParams({
-    symbol: config.symbol,
+    symbol,
     side,
     type: 'MARKET',
-    quantity: qty.toFixed(5),
+    quantity: qty.toFixed(decimals),
     newOrderRespType: 'FULL',
     recvWindow: '5000',
     timestamp: String(Date.now()),

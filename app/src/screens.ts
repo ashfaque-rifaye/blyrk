@@ -29,7 +29,7 @@ export const fmt = {
   qty: (n: number) => String(Math.round(n * 1e5) / 1e5),
 }
 
-const base = (s: Snapshot) => s.symbol.replace('USDT', '')
+const base = (s: Snapshot) => s.base ?? s.symbol.replace('USDT', '')
 const priceTag = (s: Snapshot) => `${base(s)} ${fmt.price(s.price)} ${fmt.pct(s.changePct)}`
 const posLine = (s: Snapshot) => `pos ${fmt.qty(s.position.qty)} · P&L ${fmt.usd(s.pnl)}`
 
@@ -76,7 +76,7 @@ export function home(s: Snapshot | null, source: 'demo' | 'mic', connected: bool
 
 /** Hawk-Dove meter: H ───●──── D. tone -1 (hawkish) .. +1 (dovish). */
 export function toneBar(tone: number) {
-  const slots = 8
+  const slots = 6
   const pos = Math.round(((tone + 1) / 2) * slots)
   return `H ${'─'.repeat(pos)}●${'─'.repeat(slots - pos)} D`
 }
@@ -214,4 +214,38 @@ export function recap(lines: string[], notion: boolean, telegram: boolean): Fram
 
 export function toast(f: Frame, text: string): Frame {
   return { ...f, foot: text }
+}
+
+/** First-run intro: what Blyrk does, one capability per card. */
+export const INTRO: { title: string; body: string }[] = [
+  {
+    title: 'WELCOME',
+    body: 'BLYRK  ·  live captions that can trade\n\nMarkets move on words. Blyrk listens with you\nand acts the moment they are said.',
+  },
+  {
+    title: '1  LISTEN',
+    body: 'Any event becomes captions on your lens:\na central bank presser, a CPI print,\na protocol dev call, your desk on Telegram.',
+  },
+  {
+    title: '2  SIGNAL',
+    body: 'Claude flags the words that move YOUR position:\nthe exact quote, the move since, your P&L,\nand one action.  tap = act  ·  swipe = skip',
+  },
+  {
+    title: '3  WORD TRIGGERS',
+    body: 'Limit orders fire on price. Blyrk fires on words.\nHold and say: "if they mention a delay,\nsell half". It fires when it is said.\n3 seconds to cancel.',
+  },
+  {
+    title: '4  GUARD + RECAP',
+    body: 'Reflex Guard checks size, pace, drift, loss.\nTrade cards go to Telegram, the session\nto Notion. Testnet only, nothing without you.',
+  },
+]
+
+export function intro(i: number): Frame {
+  const c = INTRO[i]
+  return {
+    hdrL: `BLYRK  ·  ${c.title}`,
+    hdrR: `${i + 1} / ${INTRO.length}`,
+    body: c.body,
+    foot: i < INTRO.length - 1 ? 'tap  next   ·   2x  skip' : 'tap  choose a scenario',
+  }
 }

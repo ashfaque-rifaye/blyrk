@@ -1,6 +1,10 @@
 import {
   waitForEvenAppBridge,
   TextContainerProperty,
+  ImageContainerProperty,
+  ImageRawDataUpdate,
+  ListContainerProperty,
+  ListItemContainerProperty,
   CreateStartUpPageContainer,
   RebuildPageContainer,
   TextContainerUpgrade,
@@ -13,25 +17,32 @@ import { api, connect, type ServerEvent, type Signal, type Snapshot, type Sugges
 import * as screens from './screens'
 import { LAYOUT, type Frame } from './screens'
 import { PcmBuffer } from './audio'
+import { companion, enableAudioByDefault } from './companion'
 
 // ---------------------------------------------------------------------------
-// Page setup: four text containers that never move. Every screen is just new
-// text in them, so updates are flicker-free textContainerUpgrade calls.
+// Pages. Three layouts:
+//   splash - the Blyrk logo (image) on launch
+//   picker - a native list: guided tour, scenarios, live microphone
+//   main   - four fixed text containers; every screen is new text in them,
+//            so updates are flicker-free textContainerUpgrade calls
 // ---------------------------------------------------------------------------
 
 const IDS = { hdrL: 1, hdrR: 2, body: 3, foot: 4 } as const
 type Slot = keyof typeof IDS
+type Layout = 'splash' | 'picker' | 'main'
 
-const MENU = { replay: 1, mic: 2, end: 3 }
-const menu = new MenuContainerProperty({
-  menuItems: [
-    new MenuItemProperty({ itemName: 'Listen: event replay', itemID: MENU.replay }),
-    new MenuItemProperty({ itemName: 'Listen: microphone', itemID: MENU.mic }),
-    new MenuItemProperty({ itemName: 'End session', itemID: MENU.end }),
-  ],
-})
+const MENU = { scenarios: 1, mic: 2, end: 3, intro: 4 }
+const menu = () =>
+  new MenuContainerProperty({
+    menuItems: [
+      new MenuItemProperty({ itemName: 'Scenarios', itemID: MENU.scenarios }),
+      new MenuItemProperty({ itemName: 'Listen: microphone', itemID: MENU.mic }),
+      new MenuItemProperty({ itemName: 'End session', itemID: MENU.end }),
+      new MenuItemProperty({ itemName: 'How Blyrk works', itemID: MENU.intro }),
+    ],
+  })
 
-function container(slot: Slot, content: string) {
+function textSlot(slot: Slot, content: string) {
   const l = LAYOUT[slot]
   const isBody = slot === 'body'
   return new TextContainerProperty({
@@ -41,7 +52,7 @@ function container(slot: Slot, content: string) {
     height: l.h,
     containerID: IDS[slot],
     containerName: slot,
-    content,
+    content: content || ' ',
     borderWidth: isBody ? 1 : 0,
     borderColor: 7,
     borderRadius: isBody ? 8 : 0,
@@ -51,26 +62,111 @@ function container(slot: Slot, content: string) {
   })
 }
 
+const FALLBACK_SCENARIOS = [
+  { id: 'fomc', name: 'FOMC presser', base: 'BTC' },
+  { id: 'cpi', name: 'CPI print', base: 'BTC' },
+  { id: 'devcall', name: 'Core devs call', base: 'ETH' },
+  { id: 'desk', name: 'Desk voice notes', base: 'SOL' },
+]
+type Pick = { label: string; run: () => void }
+function picks(): Pick[] {
+  const list = st.snap?.scenarios?.length ? st.snap.scenarios : FALLBACK_SCENARIOS
+  return [
+    { label: `▶ Guided tour  ·  ${list[0].name}  ·  ${list[0].base}`, run: () => void startSession('demo', list[0].id, true) },
+    ...list.map(s => ({ label: `${s.name}  ·  ${s.base}`, run: () => void startSession('demo', s.id, false) })),
+    { label: `Live microphone  ·  ${st.snap?.base ?? 'BTC'}  ·  what you hear`, run: () => void startSession('mic', st.snap?.scenarioId, false) },
+    { label: 'How Blyrk works', run: () => showIntro(0) },
+  ]
+}
+
+function pageFor(l: Layout, f: Frame) {
+  if (l === 'splash') {
+    return {
+      containerTotalNum: 3,
+      textObject: [
+        // Full-screen text behind the logo collects taps (skip the splash).
+        new TextContainerProperty({ xPosition: 0, yPosition: 0, width: 576, height: 288, containerID: 10, containerName: 'splashbg', content: ' ', borderWidth: 0, isEventCapture: 1, zOrderIndex: 1 }),
+        new TextContainerProperty({ xPosition: 0, yPosition: 214, width: 576, height: 40, containerID: 11, containerName: 'tagline', content: '                             live captions that can trade', borderWidth: 0, textColor: 2, isEventCapture: 0, zOrderIndex: 3 }),
+      ],
+      imageObject: [new ImageContainerProperty({ xPosition: 144, yPosition: 50, width: 288, height: 144, containerID: 12, containerName: 'logo', zOrderIndex: 2 })],
+      menuObject: menu(),
+    }
+  }
+  if (l === 'picker') {
+    const items = picks().map(p => p.label.slice(0, 62))
+    return {
+      containerTotalNum: 2,
+      textObject: [
+        new TextContainerProperty({ xPosition: 4, yPosition: 0, width: 572, height: 40, containerID: 20, containerName: 'pickhdr', content: 'BLYRK  ·  what are you listening to?', borderWidth: 0, textColor: 4, isEventCapture: 0 }),
+      ],
+      listObject: [
+        new ListContainerProperty({
+          xPosition: 0,
+          yPosition: 42,
+          width: 576,
+          height: 246,
+          containerID: 21,
+          containerName: 'picker',
+          borderWidth: 1,
+          borderColor: 7,
+          borderRadius: 8,
+          paddingLength: 6,
+          isEventCapture: 1,
+          itemContainer: new ListItemContainerProperty({ itemCount: items.length, itemWidth: 560, isItemSelectBorderEn: 1, itemName: items }),
+        }),
+      ],
+      menuObject: menu(),
+    }
+  }
+  return { containerTotalNum: 4, textObject: (Object.keys(IDS) as Slot[]).map(s => textSlot(s, f[s])), menuObject: menu() }
+}
+
 const bridge = await waitForEvenAppBridge()
-const first: Frame = screens.home(null, 'demo', false)
-const textObject = (Object.keys(IDS) as Slot[]).map(s => container(s, first[s] || ' '))
-const created = await bridge.createStartUpPageContainer(
-  new CreateStartUpPageContainer({ containerTotalNum: textObject.length, textObject, menuObject: menu }),
-)
+let layout: Layout = 'splash'
+const shown: Record<Slot, string> = { hdrL: '', hdrR: '', body: '', foot: '' }
+let renderChain: Promise<unknown> = Promise.resolve()
+
+async function loadLogo() {
+  try {
+    const bytes = new Uint8Array(await (await fetch(new URL('splash.png', location.href))).arrayBuffer())
+    await bridge.updateImageRawData(new ImageRawDataUpdate({ containerID: 12, containerName: 'logo', imageData: bytes }))
+  } catch (err) {
+    console.warn('logo load failed', err)
+  }
+}
+
+/** Switch layout (rebuild), serialized with text updates. */
+function setLayout(l: Layout) {
+  layout = l
+  const f = frame()
+  renderChain = renderChain.then(async () => {
+    await bridge.rebuildPageContainer(new RebuildPageContainer(pageFor(l, f)))
+    if (l === 'main') Object.assign(shown, f)
+    if (l === 'splash') await loadLogo()
+  })
+}
+
+const created = await bridge.createStartUpPageContainer(new CreateStartUpPageContainer(pageFor('splash', screens.ending())))
 if (created !== 0) {
   // Dev hot reload: the host still holds the previous page, so rebuild it.
-  await bridge.rebuildPageContainer(new RebuildPageContainer({ containerTotalNum: textObject.length, textObject, menuObject: menu }))
+  await bridge.rebuildPageContainer(new RebuildPageContainer(pageFor('splash', screens.ending())))
 }
+await loadLogo()
 
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
 
-type Mode = 'home' | 'live' | 'signal' | 'sending' | 'filled' | 'voice' | 'thinking' | 'command' | 'armed' | 'ending' | 'recap'
+type Mode =
+  | 'splash' | 'intro' | 'picker'
+  | 'live' | 'signal' | 'sending' | 'filled' | 'voice' | 'thinking' | 'command' | 'armed' | 'ending' | 'recap'
 
 const params = new URLSearchParams(location.search)
+// ?audio=1 (or the simulator) plays the event's voiced audio from the companion.
+if (params.get('audio') === '1') enableAudioByDefault()
 const st = {
-  mode: 'home' as Mode,
+  mode: 'splash' as Mode,
+  introIdx: 0,
   source: (params.get('source') === 'mic' ? 'mic' : 'demo') as 'demo' | 'mic',
   connected: false,
   snap: null as Snapshot | null,
@@ -91,25 +187,27 @@ const st = {
   armedView: null as { when: string; side: string; fraction: number } | null,
   voiceReturn: 'live' as Mode,
   lastGuard: '',
+  tips: new Set<string>(), // guided tour: tips already shown
 }
 
 const TRIGGER_AUTO_SECONDS = 3
-
 const SIGNAL_SECONDS = 25
 const UNDO_SECONDS = 5
+const SPLASH_MS = 2600
+const INTRO_KEY = 'blyrk.introSeen'
+
+const layoutOf = (m: Mode): Layout => (m === 'splash' ? 'splash' : m === 'picker' ? 'picker' : 'main')
 
 // ---------------------------------------------------------------------------
-// Rendering (diffed, serialized)
+// Rendering
 // ---------------------------------------------------------------------------
-
-const shown: Record<Slot, string> = { ...first }
-let renderChain = Promise.resolve()
 
 function frame(): Frame {
   const s = st.snap
   const now = Date.now()
   let f: Frame
-  if (!s || st.mode === 'home') f = screens.home(s, st.source, st.connected)
+  if (st.mode === 'intro') f = screens.intro(st.introIdx)
+  else if (!s) f = screens.home(null, st.source, st.connected)
   else if (st.mode === 'signal' && st.signal)
     f = screens.signal(
       s,
@@ -125,26 +223,28 @@ function frame(): Frame {
   else if (st.mode === 'command') f = screens.command(s, st.transcript, st.pending, st.message)
   else if (st.mode === 'ending') f = screens.ending()
   else if (st.mode === 'recap' && st.recap) f = screens.recap(st.recap.lines, st.recap.notion, st.recap.telegram)
-  else f = screens.live(s, st.connected, st.source === 'mic' ? 'Listening to the room...' : 'Replay starting...')
+  else f = screens.live(s, st.connected, st.source === 'mic' ? 'Listening to the room...' : 'Event starting...')
   if (st.toast && now < st.toastUntil) f = screens.toast(f, st.toast)
   return f
 }
 
 function render() {
-  const f = frame()
-  for (const slot of Object.keys(IDS) as Slot[]) {
-    const content = f[slot] || ' '
-    if (shown[slot] === content) continue
-    shown[slot] = content
-    renderChain = renderChain.then(() =>
-      bridge
-        .textContainerUpgrade(new TextContainerUpgrade({ containerID: IDS[slot], containerName: slot, content }))
-        .then(() => undefined)
-        .catch(err => console.warn('upgrade failed', slot, err)),
-    )
+  if (layoutOf(st.mode) !== layout) setLayout(layoutOf(st.mode))
+  if (layout === 'main') {
+    const f = frame()
+    for (const slot of Object.keys(IDS) as Slot[]) {
+      const content = f[slot] || ' '
+      if (shown[slot] === content) continue
+      shown[slot] = content
+      renderChain = renderChain.then(() =>
+        bridge
+          .textContainerUpgrade(new TextContainerUpgrade({ containerID: IDS[slot], containerName: slot, content }))
+          .catch(err => console.warn('upgrade failed', slot, err)),
+      )
+    }
   }
   const status = document.getElementById('app')
-  if (status) status.textContent = `Blyrk · ${st.mode} · ${st.connected ? 'server connected' : 'connecting…'} · source: ${st.source}`
+  if (status) status.textContent = `${st.connected ? 'Connected' : 'Connecting…'} · ${st.mode}`
 }
 
 function toast(text: string, ms = 2500) {
@@ -153,10 +253,36 @@ function toast(text: string, ms = 2500) {
   render()
 }
 
+/** Guided tour: explain each capability the first time it appears. */
+function tip(key: string, text: string) {
+  if (!st.snap?.tour || st.tips.has(key)) return
+  st.tips.add(key)
+  toast(`TIP > ${text}`, 6500)
+}
+
 function go(mode: Mode) {
   st.mode = mode
   render()
 }
+
+function showIntro(i: number) {
+  st.introIdx = i
+  go('intro')
+}
+
+function afterSplash() {
+  if (st.mode !== 'splash') return
+  let seen = false
+  try {
+    seen = localStorage.getItem(INTRO_KEY) === '1'
+  } catch {
+    /* storage unavailable: show the intro */
+  }
+  if (st.snap?.status === 'live') go('live')
+  else if (seen) go('picker')
+  else showIntro(0)
+}
+setTimeout(afterSplash, SPLASH_MS)
 
 // Timers: countdowns, auto-return to the live view.
 setInterval(() => {
@@ -166,9 +292,9 @@ setInterval(() => {
     void runAction(st.signal.action, st.signal)
   }
   if (st.mode === 'signal' && now > st.signalUntil) go('live')
-  if (st.mode === 'armed' && now > st.returnAt) go(st.snap?.status === 'live' ? 'live' : 'home')
+  if (st.mode === 'armed' && now > st.returnAt) go(st.snap?.status === 'live' ? 'live' : 'picker')
   if (st.mode === 'filled' && now > st.undoUntil + 1500) go('live')
-  if (st.mode === 'command' && !st.pending && st.returnAt && now > st.returnAt) go('live')
+  if (st.mode === 'command' && !st.pending && st.returnAt && now > st.returnAt) go(st.snap?.status === 'live' ? 'live' : 'picker')
   render()
 }, 500)
 
@@ -182,20 +308,21 @@ connect(onServer, up => {
 })
 api.warm().then(r => onServer({ type: 'snapshot', snapshot: r.snapshot })).catch(() => {})
 
+const SESSION_MODES: Mode[] = ['live', 'signal', 'sending', 'filled']
+
 function onServer(e: ServerEvent) {
+  companion(e)
   switch (e.type) {
     case 'snapshot':
       st.snap = e.snapshot
-      // Resync with the server: resume a live session after a reload or an
-      // Android WebView suspend; drop back home if the session is gone.
-      if (e.snapshot.status === 'live' && st.mode === 'home') st.mode = 'live'
-      if (e.snapshot.status === 'idle' && !['home', 'recap', 'ending', 'armed', 'voice', 'thinking', 'command'].includes(st.mode))
-        st.mode = 'home'
+      // Resync: resume a live session after a reload or an Android WebView
+      // suspend; drop back to the picker if the session is gone.
+      if (e.snapshot.status === 'live' && st.mode === 'picker') st.mode = 'live'
+      if (e.snapshot.status === 'idle' && SESSION_MODES.includes(st.mode)) st.mode = 'picker'
       break
     case 'caption':
-      if (st.snap) {
-        st.snap.captions = [...st.snap.captions, { who: e.who, text: e.text, at: e.at }].slice(-6)
-      }
+      if (st.snap) st.snap.captions = [...st.snap.captions, { who: e.who, text: e.text, at: e.at }].slice(-6)
+      tip('caption', 'live captions of what is said · hold to talk')
       break
     case 'signal':
       // A new signal interrupts the live view, never an order in flight.
@@ -205,6 +332,8 @@ function onServer(e: ServerEvent) {
         // A fired word trigger executes on its own after a short, cancellable countdown.
         st.autoAt = e.signal.trigger && e.signal.action ? Date.now() + TRIGGER_AUTO_SECONDS * 1000 : null
         go('signal')
+        if (e.signal.trigger) tip('trigger', 'your word trigger heard it · swipe = cancel')
+        else tip('signal', 'Claude flagged it · tap = act · swipe = skip')
       }
       break
     case 'armed':
@@ -221,6 +350,7 @@ function onServer(e: ServerEvent) {
       st.telegram = e.telegram
       st.undoUntil = e.trade.reason.startsWith('Undo') ? Date.now() : Date.now() + UNDO_SECONDS * 1000
       go('filled')
+      tip('trade', 'Reflex Guard checked it · tap = undo')
       break
     case 'note':
       toast('■ note saved to session')
@@ -236,6 +366,7 @@ function onServer(e: ServerEvent) {
     case 'recap':
       st.recap = { lines: e.lines, notion: !!e.notionUrl, telegram: e.telegram }
       go('recap')
+      tip('recap', 'saved to Notion + Telegram · tap = scenarios')
       break
     case 'toast':
       toast(e.text)
@@ -248,19 +379,23 @@ function onServer(e: ServerEvent) {
 // Actions
 // ---------------------------------------------------------------------------
 
-async function startSession() {
+async function startSession(source: 'demo' | 'mic', scenario?: string, tour = false) {
+  st.source = source
+  st.tips.clear()
   go('live')
   try {
-    const r = await api.start(st.source)
+    const r = await api.start(source, scenario, tour)
     st.snap = r.snapshot
-    if (st.source === 'mic') await bridge.audioControl(true, AudioInputSource.Glasses)
+    if (source === 'mic') await bridge.audioControl(true, AudioInputSource.Glasses)
+    if (tour) toast('TIP > guided tour: tips appear as things happen', 5000)
   } catch (err) {
     toast(`start failed: ${(err as Error).message}`.slice(0, 60), 4000)
-    go('home')
+    go('picker')
   }
 }
 
 async function endSession() {
+  if (st.snap?.status !== 'live') return go('picker') // nothing to save
   go('ending')
   await bridge.audioControl(false).catch(() => {})
   listenBuf.clear()
@@ -268,7 +403,7 @@ async function endSession() {
     await api.end()
   } catch (err) {
     toast(`save failed: ${(err as Error).message}`.slice(0, 60), 4000)
-    go('home')
+    go('picker')
   }
 }
 
@@ -281,7 +416,7 @@ async function runAction(a: SuggestedAction, fromSignal?: Signal) {
     // The 'trade' event moves us to the filled screen.
   } catch (err) {
     const msg = (err as Error).message
-    if (!msg.includes(st.lastGuard) || !st.lastGuard) toast(`order failed: ${msg}`.slice(0, 60), 4000)
+    if (!st.lastGuard || !msg.includes(st.lastGuard)) toast(`order failed: ${msg}`.slice(0, 60), 4000)
     go('live')
   }
 }
@@ -312,18 +447,18 @@ function onAudio(pcm: Uint8Array) {
 }
 
 async function voiceStart() {
-  if (!['home', 'live', 'signal', 'filled', 'command', 'recap'].includes(st.mode)) return
-  st.voiceReturn = st.mode === 'home' || st.mode === 'recap' ? 'home' : 'live'
+  if (!['picker', 'live', 'signal', 'filled', 'command', 'recap'].includes(st.mode)) return
+  st.voiceReturn = st.mode === 'picker' || st.mode === 'recap' ? 'picker' : 'live'
   st.autoAt = null
   voiceBuf.clear()
   st.voiceStart = Date.now()
   go('voice')
-  if (st.source !== 'mic') await bridge.audioControl(true, AudioInputSource.Glasses)
+  if (st.source !== 'mic' || st.snap?.status !== 'live') await bridge.audioControl(true, AudioInputSource.Glasses)
 }
 
 async function voiceStop() {
   if (st.mode !== 'voice') return
-  if (st.source !== 'mic') await bridge.audioControl(false).catch(() => {})
+  if (st.source !== 'mic' || st.snap?.status !== 'live') await bridge.audioControl(false).catch(() => {})
   const pcm = voiceBuf.take()
   if (pcm.length < 32000 * 0.4) {
     toast('too short: hold and speak')
@@ -363,17 +498,18 @@ bridge.onEvenHubEvent(event => {
 
   const menuId = event.menuItemClickEvent?.itemID
   if (menuId !== undefined) {
-    if (menuId === MENU.replay || menuId === MENU.mic) {
-      st.source = menuId === MENU.mic ? 'mic' : 'demo'
-      if (st.mode === 'home' || st.mode === 'recap') void startSession()
-      else toast(`source: ${st.source === 'mic' ? 'microphone' : 'replay'} (next session)`)
-    } else if (menuId === MENU.end && st.snap?.status === 'live') void endSession()
+    if (menuId === MENU.scenarios && st.snap?.status !== 'live') go('picker')
+    else if (menuId === MENU.mic && st.snap?.status !== 'live') void startSession('mic', st.snap?.scenarioId)
+    else if (menuId === MENU.end && st.snap?.status === 'live') void endSession()
+    else if (menuId === MENU.intro && st.snap?.status !== 'live') showIntro(0)
+    else toast('end the session first (2x tap)')
     return
   }
 
   const sys = eventTypeOf(event.sysEvent)
   const txt = eventTypeOf(event.textEvent)
-  const is = (t: OsEventTypeList) => sys === t || txt === t
+  const lst = eventTypeOf(event.listEvent)
+  const is = (t: OsEventTypeList) => sys === t || txt === t || lst === t
 
   if (sys === OsEventTypeList.LONG_PRESS_EVENT) return void voiceStart()
   if (sys === OsEventTypeList.LONG_PRESS_RELEASE_EVENT) return void voiceStop()
@@ -384,9 +520,15 @@ bridge.onEvenHubEvent(event => {
   }
 
   if (is(OsEventTypeList.DOUBLE_CLICK_EVENT)) {
-    // Root page: the system exit dialog. During a session: end and save it.
-    if (st.mode === 'home' || st.mode === 'recap') bridge.shutDownPageContainer(1)
-    else if (st.mode !== 'ending' && st.mode !== 'sending') void endSession()
+    if (st.mode === 'intro') {
+      try {
+        localStorage.setItem(INTRO_KEY, '1')
+      } catch {
+        /* ignore */
+      }
+      go('picker')
+    } else if (['splash', 'picker', 'recap'].includes(st.mode)) bridge.shutDownPageContainer(1) // root: system exit dialog
+    else if (st.mode !== 'ending' && st.mode !== 'sending') void endSession() // in a session: end and save
     return
   }
 
@@ -405,9 +547,27 @@ bridge.onEvenHubEvent(event => {
 
   if (is(OsEventTypeList.CLICK_EVENT)) {
     switch (st.mode) {
-      case 'home':
+      case 'splash':
+        afterSplash()
+        break
+      case 'intro':
+        if (st.introIdx < screens.INTRO.length - 1) showIntro(st.introIdx + 1)
+        else {
+          try {
+            localStorage.setItem(INTRO_KEY, '1')
+          } catch {
+            /* ignore */
+          }
+          go('picker')
+        }
+        break
+      case 'picker': {
+        const idx = event.listEvent?.currentSelectItemIndex ?? 0
+        picks()[idx]?.run()
+        break
+      }
       case 'recap':
-        void startSession()
+        go('picker')
         break
       case 'signal':
         st.autoAt = null
