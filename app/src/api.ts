@@ -54,6 +54,7 @@ export interface Snapshot {
   scenarioTitle: string
   scenarios: { id: string; name: string; base: string }[]
   tour: boolean
+  sessionId: string | null
   price: number
   changePct: number
   position: { qty: number; entry: number }
@@ -76,6 +77,7 @@ export type ServerEvent =
   | { type: 'toast'; text: string }
   | { type: 'armed'; trigger: Trigger }
   | { type: 'guard'; text: string }
+  | { type: 'audit'; entry: { seq: number; ts: string; actor: string; type: string; summary: string; hash: string } }
 
 export function connect(onEvent: (e: ServerEvent) => void, onStatus: (up: boolean) => void) {
   let es: EventSource | null = null
@@ -115,7 +117,8 @@ export const api = {
     post<{ snapshot: Snapshot }>('/api/session/start', { source, scenario, tour }),
   select: (id: string) => post('/api/scenario', { id }),
   end: () => post('/api/session/end'),
-  executeSignal: (id: string) => post<{ trade: Trade }>(`/api/signal/${id}/execute`),
+  executeSignal: (id: string, auto = false) => post<{ trade: Trade }>(`/api/signal/${id}/execute${auto ? '?auto=1' : ''}`),
+  skip: (id: string, cancel: boolean) => post(`/api/signal/${id}/skip`, { cancel }),
   order: (a: SuggestedAction) => post<{ trade: Trade }>('/api/order', a),
   undo: (id: string) => post<{ trade: Trade }>(`/api/trade/${id}/undo`),
   audio: (pcm: Uint8Array, mode: 'listen' | 'command' | 'note') =>

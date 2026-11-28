@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Blyrk Console</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #060908; --panel: #0c1210; --panel2: #101815; --line: #1c2a23; --ink: #e8f2eb; --mute: #8aa094; --dim: #5d7266;
+    --g: #3dff7a; --gsoft: rgba(61,255,122,.12); --red: #ff5d6c; --amber: #ffcf4d; --violet: #b69cff; --blue: #6bc7ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 Inter, system-ui, sans-serif; }
+  body { background: radial-gradient(1200px 600px at 15% -10%, rgba(61,255,122,.08), transparent 60%), var(--bg); min-height: 100vh; }
+  header { display: flex; align-items: center; gap: 14px; padding: 16px 24px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: rgba(6,9,8,.85); backdrop-filter: blur(10px); z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 800 20px Unbounded; letter-spacing: .06em; }
+  .brand svg { width: 30px; height: 30px; filter: drop-shadow(0 0 6px rgba(61,255,122,.6)); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: 13px; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
+  .pill.live i { background: var(--red); box-shadow: 0 0 10px var(--red); animation: p 1.4s infinite; }
+  @keyframes p { 50% { opacity: .35 } }
+  .spacer { flex: 1; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+  .chip.on { color: var(--g); border-color: rgba(61,255,122,.35); background: var(--gsoft); }
+  main { display: grid; grid-template-columns: 1.15fr 1fr 1.1fr; gap: 16px; padding: 18px 24px 30px; }
+  .stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .card { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; min-width: 0; }
+  .card h3 { margin: 0 0 12px; font: 600 11px Inter; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .big { font: 800 30px Unbounded; letter-spacing: -.01em; }
+  .sub { color: var(--mute); font-size: 13px; margin-top: 4px; }
+  .up { color: #4ade80 } .down { color: var(--red) }
+  .meter { position: relative; height: 10px; border-radius: 6px; background: linear-gradient(90deg, var(--red), #39424a 50%, var(--blue)); margin-top: 14px; }
+  .needle { position: absolute; top: -6px; width: 4px; height: 22px; border-radius: 2px; background: #fff; transition: left .6s cubic-bezier(.2,.8,.2,1); }
+  .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: 8px; letter-spacing: .12em; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: 600 13px Inter; color: var(--ink); background: #15201b; border: 1px solid #25362c; border-radius: 10px; padding: 9px 12px; cursor: pointer; }
+  button:hover { border-color: rgba(61,255,122,.5); }
+  button.primary { background: var(--g); color: #04120a; border-color: var(--g); }
+  button.danger { color: #ffd0d5; border-color: rgba(255,93,108,.45); }
+  .lens { font-family: 'JetBrains Mono', monospace; color: var(--g); background: #010302; border: 1px solid #12351f; border-radius: 14px; padding: 14px 16px;
+          text-shadow: 0 0 6px rgba(61,255,122,.45); min-height: 120px; white-space: pre-wrap; font-size: 13px; }
+  .feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 430px; overflow: auto; }
+  .cap { padding: 8px 10px; border-left: 3px solid var(--line); background: rgba(255,255,255,.015); border-radius: 6px; }
+  .cap b { display: block; font: 600 11px Inter; letter-spacing: .16em; color: var(--mute); margin-bottom: 2px; }
+  .cap.latest { border-color: var(--g); background: var(--gsoft); }
+  .trig { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.015); }
+  .trig.fired { opacity: .55 }
+  .src { font: 600 10px Inter; letter-spacing: .14em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; }
+  .src.voice { background: rgba(61,255,122,.12); color: var(--g) }
+  .src.notion { background: rgba(255,255,255,.08); color: #e8e8e8 }
+  .src.playbook { background: rgba(255,207,77,.12); color: var(--amber) }
+  .arm { display: flex; gap: 8px; margin-top: 12px; }
+  .arm input { flex: 1; min-width: 0; font: 500 14px Inter; color: var(--ink); background: #0a100d; border: 1px solid #25362c; border-radius: 10px; padding: 10px 12px; }
+  .audit li { display: grid; grid-template-columns: 62px 70px 1fr; gap: 10px; align-items: start; padding: 9px 4px; border-bottom: 1px solid #141e19; font-size: 13px; }
+  .audit time { color: var(--dim); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  .actor { font: 700 10px Inter; letter-spacing: .12em; text-transform: uppercase; padding: 3px 6px; border-radius: 6px; text-align: center; }
+  .a-wearer { background: rgba(61,255,122,.14); color: var(--g) } .a-rule { background: rgba(255,207,77,.14); color: var(--amber) }
+  .a-ai { background: rgba(182,156,255,.14); color: var(--violet) } .a-guard { background: rgba(255,93,108,.16); color: var(--red) }
+  .a-system { background: rgba(255,255,255,.06); color: var(--mute) }
+  .hash { color: var(--dim); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .ok { color: var(--g); font-weight: 600; } .bad { color: var(--red); font-weight: 700; }
+  .sessions a { color: var(--g); }
+  .tabs { display: none; }
+  @media (max-width: 980px) {
+    main { grid-template-columns: 1fr; padding: 14px; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    header { padding: 12px 14px; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 6px; padding: 10px 14px 0; position: sticky; top: 58px; background: var(--bg); z-index: 4; }
+    .tabs button { flex: 1; }
+    .tabs button.on { background: var(--gsoft); border-color: rgba(61,255,122,.5); color: var(--g); }
+    [data-tab] { display: none; }
+    body[data-show="live"] [data-tab="live"], body[data-show="triggers"] [data-tab="triggers"], body[data-show="audit"] [data-tab="audit"] { display: block; }
+  }
+  body.embed header .chips, body.embed .controls-card { display: none; }
+</style>
+</head>
+<body data-show="live">
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#3DFF7A" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(2.5 -0.6)"><path d="M5 21V4.2" stroke-width="2.6"/><path d="M1.9 7.3 5 4.2l3.1 3.1" stroke-width="2.6"/><path d="M5 10.6h6.9a5.2 5.2 0 0 1 0 10.4H5" stroke-width="2.6"/><path d="M8.6 14.7v2.2M11.1 13.4v4.8M13.6 14.4v2.8" stroke-width="1.7"/></g></svg>
+    BLYRK
+  </div>
+  <span class="pill" id="status"><i></i><span>Connecting…</span></span>
+  <div class="spacer"></div>
+  <div class="chips" id="chips"></div>
+</header>
+<nav class="tabs"><button data-go="live" class="on">Live</button><button data-go="triggers">Triggers</button><button data-go="audit">Activity</button></nav>
+
+<main>
+  <section class="stats" data-tab="live">
+    <div class="card"><h3>Market <span id="sym"></span></h3><div class="big" id="price">--</div><div class="sub" id="chg"></div></div>
+    <div class="card"><h3>Position</h3><div class="big" id="pos">--</div><div class="sub" id="entry"></div></div>
+    <div class="card"><h3>Session P&amp;L</h3><div class="big" id="pnl">--</div><div class="sub" id="trades">no trades yet</div></div>
+    <div class="card"><h3>Hawk / dove tone</h3><div class="meter"><div class="needle" id="needle" style="left:calc(50% - 2px)"></div></div><div class="scale"><span>HAWK</span><span>DOVE</span></div></div>
+    <div class="card"><h3>AI cost (all models)</h3><div class="big" id="cost">--</div><div class="sub">budget-capped, metered per call</div></div>
+  </section>
+
+  <section data-tab="live">
+    <div class="card controls-card" style="margin-bottom:16px">
+      <h3>Run a scenario <span class="sub" id="scen"></span></h3>
+      <div class="controls" id="controls"></div>
+    </div>
+    <div class="card"><h3>Live captions <span id="clock" class="hash"></span></h3><ul class="feed" id="caps"></ul></div>
+  </section>
+
+  <section data-tab="triggers">
+    <div class="card" style="margin-bottom:16px"><h3>On the lens now <span class="hash">mirrored from the G2</span></h3><div class="lens" id="lens">Waiting for the glasses…</div></div>
+    <div class="card">
+      <h3>Word triggers <span class="sub" id="armedCount"></span></h3>
+      <div id="trigs" style="display:flex;flex-direction:column;gap:8px"></div>
+      <form class="arm" id="armForm"><input id="armText" placeholder="If they say the labor market is weakening, sell a quarter" /><button class="primary">Arm</button></form>
+      <div class="sub" style="margin-top:8px">Limit orders fire on price. Blyrk fires on words. Also syncs from your Notion playbook.</div>
+    </div>
+  </section>
+
+  <section data-tab="audit">
+    <div class="card">
+      <h3>Activity · audit trail <span id="verify" class="hash"></span></h3>
+      <ul class="feed audit" id="audit"></ul>
+    </div>
+    <div class="card sessions" style="margin-top:16px"><h3>Sessions</h3><div id="sessions" class="sub">No sessions yet.</div></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id)
+const q = new URLSearchParams(location.search)
+const BASE = q.get('api') || ''
+if (q.get('embed') === '1') document.body.classList.add('embed')
+const fmt = n => n ? Math.round(n).toLocaleString('en-US') : '--'
+const usd = n => (n < 0 ? '-$' : '+$') + Math.abs(n).toFixed(2)
+const mmss = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0')
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const post = (p, b) => fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json())
+
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+  document.body.dataset.show = b.dataset.go
+  document.querySelectorAll('[data-go]').forEach(x => x.classList.toggle('on', x === b))
+})
+
+let snap = null, captions = []
+function renderSnap(s) {
+  snap = s
+  const live = s.status === 'live'
+  $('status').className = 'pill' + (live ? ' live' : '')
+  $('status').lastElementChild.textContent = live ? `LIVE · ${s.scenarioTitle}${s.replay ? ' (replay)' : ''}` : s.status === 'ended' ? 'Session saved' : 'Idle'
+  $('sym').textContent = s.symbol
+  $('price').textContent = fmt(s.price)
+  $('chg').innerHTML = `<span class="${s.changePct < 0 ? 'down' : 'up'}">${s.changePct < 0 ? '▼' : '▲'}${Math.abs(s.changePct).toFixed(2)}%</span> ${s.replay && live ? 'replay tape' : '24h'}`
+  $('pos').textContent = `${s.position.qty} ${s.base}`
+  $('entry').textContent = `entry ${fmt(s.position.entry)}`
+  $('pnl').textContent = usd(s.pnl); $('pnl').className = 'big ' + (s.pnl < 0 ? 'down' : 'up')
+  $('needle').style.left = `calc(${((s.tone + 1) / 2) * 100}% - 2px)`
+  $('cost').textContent = '$' + s.aiCostUsd.toFixed(4)
+  $('clock').textContent = live ? mmss(s.clock) : ''
+  $('scen').textContent = live ? '' : 'starts on the glasses too'
+  $('chips').innerHTML = Object.entries(s.integrations).map(([k, v]) => `<span class="chip ${v ? 'on' : ''}">${v ? '●' : '○'} ${k}</span>`).join('')
+  $('controls').innerHTML = live
+    ? `<button class="danger" data-act="end">End session &amp; save journal</button>`
+    : s.scenarios.map(x => `<button data-act="start" data-id="${x.id}">▶ ${esc(x.name)} · ${x.base}</button>`).join('') + `<button data-act="tour" data-id="${s.scenarios[0].id}">Guided tour</button>`
+  const armed = s.armed || []
+  $('armedCount').textContent = `${armed.length} armed`
+  $('trigs').innerHTML = armed.length ? armed.map(t => `<div class="trig"><span class="src ${t.source}">${t.source}</span><div>IF <b>${esc(t.when)}</b><div class="sub">THEN ${t.side} ${Math.round(t.fraction * 100)}% of the position</div></div><button data-act="disarm" data-id="${t.id}">Disarm</button></div>`).join('') : '<div class="sub">No word triggers armed. Arm one below, by voice on the glasses, or in your Notion playbook.</div>'
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return
+  const act = b.dataset.act, id = b.dataset.id
+  if (act === 'start') await post('/api/session/start', { source: 'demo', scenario: id })
+  if (act === 'tour') await post('/api/session/start', { source: 'demo', scenario: id, tour: true })
+  if (act === 'end') await post('/api/session/end')
+  if (act === 'disarm') await fetch(BASE + '/api/triggers/' + id, { method: 'DELETE' })
+})
+$('armForm').onsubmit = async e => {
+  e.preventDefault()
+  const text = $('armText').value.trim(); if (!text) return
+  $('armText').value = ''
+  await post('/api/command/text', { text: /^(if|when)\b/i.test(text) ? text : 'If ' + text })
+}
+
+function renderCaps() {
+  $('caps').innerHTML = captions.slice(-30).map((c, i, a) => `<li class="cap ${i === a.length - 1 ? 'latest' : ''}"><b>${esc(c.who)} · ${mmss(c.at)}</b>${esc(c.text)}</li>`).join('') || '<li class="sub">Captions appear here as the event is spoken.</li>'
+  $('caps').scrollTop = 1e6
+}
+
+const auditRows = []
+function addAudit(e, prepend = true) {
+  auditRows.push(e)
+  const li = document.createElement('li')
+  li.innerHTML = `<time>${e.ts.slice(11, 19)}</time><span class="actor a-${e.actor}">${e.actor}</span><div>${esc(e.summary)}<div class="hash">${e.type} · #${e.hash.slice(0, 10)}</div></div>`
+  prepend ? $('audit').prepend(li) : $('audit').append(li)
+  while ($('audit').children.length > 150) $('audit').lastChild.remove()
+  if (e.type === 'journal.saved' || e.type === 'session.end') renderSessions()
+}
+function renderSessions() {
+  const ends = auditRows.filter(e => e.type === 'session.end').slice(-8).reverse()
+  $('sessions').innerHTML = ends.length ? ends.map(e => {
+    const j = auditRows.find(x => x.type === 'journal.saved' && x.session === e.session)
+    return `<div style="padding:6px 0;border-bottom:1px solid #141e19">${e.ts.slice(0, 16).replace('T', ' ')} · ${esc(e.summary)} ${j?.data?.notionUrl ? `· <a href="${j.data.notionUrl}" target="_blank">Notion journal</a>` : ''}</div>`
+  }).join('') : 'No sessions yet.'
+}
+async function verify() {
+  const v = await fetch(BASE + '/api/audit/verify').then(r => r.json()).catch(() => null)
+  $('verify').innerHTML = v ? (v.ok ? `<span class="ok">✓ chain verified</span> · ${v.entries} entries · head #${v.head}` : `<span class="bad">✗ chain broken at #${v.brokenAt}</span>`) : ''
+}
+
+function lens(text) { $('lens').textContent = text }
+function connect() {
+  const es = new EventSource(BASE + '/api/stream')
+  es.onopen = () => { if (!snap) $('status').lastElementChild.textContent = 'Connected' }
+  es.onerror = () => { es.close(); setTimeout(connect, 2000) }
+  es.onmessage = m => {
+    const e = JSON.parse(m.data)
+    if (e.type === 'snapshot') {
+      if (snap && snap.sessionId !== e.snapshot.sessionId && e.snapshot.status === 'live') captions = []
+      renderSnap(e.snapshot)
+      if (!captions.length && e.snapshot.captions?.length) { captions = [...e.snapshot.captions]; renderCaps() }
+    }
+    if (e.type === 'caption') { captions.push(e); renderCaps() }
+    if (e.type === 'audit') { addAudit(e.entry); verify() }
+    if (e.type === 'signal') { const s = e.signal; lens(s.trigger ? `■ TRIGGER FIRED ${mmss(s.at)}\nIF ${s.trigger.when}\nHEARD "${s.quote}"\n> AUTO ${s.action?.side} ${s.action?.qty} in 3s` : `${s.direction.toUpperCase()} ${'■'.repeat(s.strength)}\n${s.headline.toUpperCase()}\n"${s.quote}"\n${s.action ? '> ' + s.action.label : ''}`) }
+    if (e.type === 'trade') { const t = e.trade; lens(`■ FILLED\n${t.side === 'SELL' ? 'SOLD' : 'BOUGHT'} ${t.qty} @ ${fmt(t.price)}\n${t.venue === 'binance-testnet' ? 'Binance testnet #' + t.orderId : 'paper fill'}\nReflex Guard ${t.guard.map(g => '■ ' + g).join(' ')}`); $('trades').textContent = `last: ${t.side} ${t.qty} @ ${fmt(t.price)}` }
+    if (e.type === 'armed') lens(`■ WORD TRIGGER ARMED\nIF "${e.trigger.when}"\nTHEN ${e.trigger.side} ${Math.round(e.trigger.fraction * 100)}%`)
+    if (e.type === 'guard') lens(`GUARD ■ ${e.text}`)
+    if (e.type === 'recap') lens(`■ SESSION SAVED\n${e.lines.slice(0, 3).join('\n')}`)
+  }
+}
+fetch(BASE + '/api/audit?limit=150').then(r => r.json()).then(j => { for (const e of j.entries) addAudit(e, true); renderSessions() }).catch(() => {})
+verify()
+renderCaps()
+connect()
+</script>
+</body>
+</html>

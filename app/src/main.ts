@@ -274,7 +274,7 @@ function afterSplash() {
   if (st.mode !== 'splash') return
   let seen = false
   try {
-    seen = localStorage.getItem(INTRO_KEY) === '1'
+    seen = localStorage.getItem(INTRO_KEY) === '1' || params.get('intro') === 'skip'
   } catch {
     /* storage unavailable: show the intro */
   }
@@ -289,7 +289,7 @@ setInterval(() => {
   const now = Date.now()
   if (st.mode === 'signal' && st.autoAt && now >= st.autoAt && st.signal?.action) {
     st.autoAt = null
-    void runAction(st.signal.action, st.signal)
+    void runAction(st.signal.action, st.signal, true)
   }
   if (st.mode === 'signal' && now > st.signalUntil) go('live')
   if (st.mode === 'armed' && now > st.returnAt) go(st.snap?.status === 'live' ? 'live' : 'picker')
@@ -409,11 +409,11 @@ async function endSession() {
   }
 }
 
-async function runAction(a: SuggestedAction, fromSignal?: Signal) {
+async function runAction(a: SuggestedAction, fromSignal?: Signal, auto = false) {
   st.pending = a
   go('sending')
   try {
-    if (fromSignal) await api.executeSignal(fromSignal.id)
+    if (fromSignal) await api.executeSignal(fromSignal.id, auto)
     else await api.order(a)
     // The 'trade' event moves us to the filled screen.
   } catch (err) {
@@ -493,6 +493,7 @@ function eventTypeOf(envelope?: { eventType?: OsEventTypeList }): OsEventTypeLis
 }
 
 bridge.onEvenHubEvent(event => {
+  if (!event.audioEvent && params.get('debug') === '1') console.log('[blyrk] event', st.mode, layout, JSON.stringify(event).slice(0, 300))
   if (event.audioEvent?.audioPcm) {
     onAudio(event.audioEvent.audioPcm)
     return
@@ -536,6 +537,7 @@ bridge.onEvenHubEvent(event => {
 
   if (is(OsEventTypeList.SCROLL_TOP_EVENT) || is(OsEventTypeList.SCROLL_BOTTOM_EVENT)) {
     if (st.mode === 'signal') {
+      if (st.signal) void api.skip(st.signal.id, !!st.autoAt).catch(() => {})
       toast(st.autoAt ? 'trigger cancelled' : 'skipped')
       st.autoAt = null
       go('live')

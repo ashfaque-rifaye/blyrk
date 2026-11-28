@@ -1,0 +1,12 @@
+<!doctype html><html><body style="margin:0;background:radial-gradient(ellipse at 50% 40%,#fbf7ef,#ece3d3)">
+<canvas id="c" width="1920" height="1080" style="width:1920px;height:1080px"></canvas>
+<script type="module">
+import { createGlasses } from './glasses.js'
+const g = createGlasses(document.getElementById('c'))
+g.resize(1920, 1080)
+const img = new Image(); img.src = 'test-lens.png'; await img.decode()
+g.setHud(img)
+const q = new URLSearchParams(location.search)
+g.render({ yaw: Number(q.get('yaw') ?? 0.5), pitch: 0.12, dist: Number(q.get('dist') ?? 13) })
+document.title = 'ready'
+</script></body></html>

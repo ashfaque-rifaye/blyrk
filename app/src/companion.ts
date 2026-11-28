@@ -3,6 +3,9 @@
 import type { ServerEvent } from './api'
 
 const feed = document.getElementById('feed')
+const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
+const link = document.getElementById('console') as HTMLAnchorElement | null
+if (link) link.href = `${API}/console/${API ? `?api=${encodeURIComponent(API)}` : ''}`
 const eventEl = document.getElementById('event')
 const btn = document.getElementById('sound') as HTMLButtonElement | null
 let soundOn = false

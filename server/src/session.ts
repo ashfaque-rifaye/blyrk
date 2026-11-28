@@ -9,6 +9,7 @@ import { sendCard, startPolling, tg } from './telegram.js'
 import { createSessionPage, nb } from './notion.js'
 import { loadPlaybook } from './triggers.js'
 import { totalCost } from './usage.js'
+import { audit, setAuditSession, recent as auditRecent, verify as auditVerify, type Actor } from './audit.js'
 
 const shortId = () => randomUUID().slice(0, 8)
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5
@@ -49,6 +50,7 @@ class Session {
   trades: Trade[] = []
   notes: Caption[] = []
   triggers: Trigger[] = []
+  sessionId: string | null = null
 
   private timers: NodeJS.Timeout[] = []
   private scriptIdx = 0
@@ -85,6 +87,7 @@ class Session {
       scenarioTitle: this.sc.title,
       scenarios: SCENARIOS.map(x => ({ id: x.id, name: x.name, base: x.base })),
       tour: this.tour,
+      sessionId: this.sessionId,
       price: this.price,
       // During a replay the tape follows the script; otherwise it's the real 24h change.
       changePct: this.replay && this.status === 'live' ? this.tapePct : this.dayChangePct,
@@ -167,6 +170,14 @@ class Session {
     // position starts modestly green, like a trader who is already in.
     if (this.replay && !config.startEntryPrice) this.position.entry = round5(this.basePrice * 0.996)
     this.entry0 = this.position.entry
+
+    this.sessionId = shortId()
+    setAuditSession(this.sessionId)
+    audit('system', 'session.start', `Listening: ${sc.title} (${source === 'demo' ? 'replay' : 'live microphone'}) · ${this.startQty} ${sc.base} long`, {
+      scenario: sc.id, symbol: sc.symbol, source, startQty: this.startQty, entry: this.position.entry,
+      triggers: this.triggers.map(t => `${t.source}: if ${t.when} -> ${t.side} ${t.fraction * 100}%`),
+    })
+    void sendCard(`<b>🎙 Blyrk is listening</b>\n${tg.esc(sc.title)} · ${this.startQty} ${sc.base} long\n⚡ ${this.triggers.length} word triggers armed`)
 
     this.timers.push(setInterval(() => this.tick(), 500))
     if (!this.replay) this.timers.push(setInterval(() => void this.refreshPrice(), 2000))
@@ -271,6 +282,10 @@ class Session {
       // Hawk-Dove meter: each signal pushes the needle by its strength.
       this.tone = clamp(this.tone + (bearish(d.direction) ? -1 : 1) * 0.2 * d.strength, -1, 1)
       emit({ type: 'signal', signal })
+      audit('ai', 'signal.detected', `${d.direction.toUpperCase()} · ${d.headline} — "${d.quote}"`, {
+        signal: signal.id, direction: d.direction, strength: d.strength, quote: d.quote, price: this.price, suggested: action,
+      })
+      if (trig) audit('rule', 'trigger.fired', `IF ${trig.when} — heard "${d.quote}"`, { trigger: trig.id, signal: signal.id, action })
     } finally {
       this.analyzing = false
       const next = this.pendingLine
@@ -312,11 +327,15 @@ class Session {
     const trigger: Trigger = { ...t, id: randomUUID().slice(0, 6), armedAt: Math.round(this.clock) }
     this.triggers.push(trigger)
     emit({ type: 'armed', trigger })
+    audit('wearer', 'trigger.armed', `IF ${trigger.when} → ${trigger.side} ${Math.round(trigger.fraction * 100)}%`, { trigger: trigger.id, source: trigger.source })
+    void sendCard(`<b>⚡ Word trigger armed</b>\nIF <i>${tg.esc(trigger.when)}</i>\nTHEN ${trigger.side} ${Math.round(trigger.fraction * 100)}% of the position`)
     emit({ type: 'snapshot', snapshot: this.snapshot() })
     return trigger
   }
 
   disarm(id: string) {
+    const t = this.triggers.find(x => x.id === id)
+    if (t) audit('wearer', 'trigger.disarmed', `Disarmed: IF ${t.when}`, { trigger: id })
     this.triggers = this.triggers.filter(t => t.id !== id)
     emit({ type: 'snapshot', snapshot: this.snapshot() })
   }
@@ -328,6 +347,8 @@ class Session {
   /** Pre-trade checks. Throws GuardError (shown on the lens) if any fails. */
   private guard(side: 'BUY' | 'SELL', qty: number, signal?: Signal): string[] {
     const fail = (msg: string) => {
+      audit('guard', 'guard.blocked', `Reflex Guard blocked ${side} ${qty}: ${msg}`, { side, qty, price: this.price })
+      void sendCard(`<b>🛡 Reflex Guard blocked an order</b>\n${side} ${qty} ${this.sc.base}: ${tg.esc(msg)}`)
       emit({ type: 'guard', text: msg })
       throw new GuardError(msg)
     }
@@ -352,7 +373,7 @@ class Session {
     side: 'BUY' | 'SELL',
     qty: number,
     reason: string,
-    opts: { quote?: string; signal?: Signal; skipGuard?: boolean } = {},
+    opts: { quote?: string; signal?: Signal; skipGuard?: boolean; actor?: Actor } = {},
   ): Promise<Trade> {
     qty = this.q(Math.min(qty, side === 'SELL' ? this.position.qty : qty))
     if (qty <= 0) throw new Error('Nothing to trade')
@@ -371,6 +392,7 @@ class Session {
         if (!this.replay && fill.avgPrice) price = fill.avgPrice
       } catch (err) {
         console.warn('[session] Binance order failed, booking paper fill:', (err as Error).message)
+        audit('system', 'order.fallback', `Binance rejected ${side} ${qty}; booked a paper fill`, { error: (err as Error).message.slice(0, 200) })
       }
     }
     this.applyFill(side, qty, price)
@@ -387,6 +409,9 @@ class Session {
       guard,
     }
     this.trades.push(trade)
+    audit(opts.actor ?? 'wearer', 'order.filled', `${side} ${qty} ${this.sc.base} @ ${px(price)} · ${venue === 'binance-testnet' ? `Binance testnet #${orderId}` : 'paper fill'} · ${reason}`, {
+      trade: trade.id, side, qty, price, venue, orderId, reason, signal: opts.signal?.id, guard,
+    })
 
     const trig = opts.signal?.trigger
     const telegram = await sendCard(
@@ -419,18 +444,26 @@ class Session {
     }
   }
 
-  async executeSignal(id: string) {
+  async executeSignal(id: string, auto = false) {
     const s = this.signals.find(x => x.id === id)
     if (!s?.action) throw new Error('No action for this signal')
     if (this.trades.some(t => t.signalId === id)) throw new Error('Already executed')
     const label = s.trigger ? `Trigger ${s.action.label}` : s.action.label
-    return this.execute(s.action.side, s.action.qty, `${label}: ${s.headline}`, { quote: s.quote, signal: s })
+    return this.execute(s.action.side, s.action.qty, `${label}: ${s.headline}`, { quote: s.quote, signal: s, actor: auto && s.trigger ? 'rule' : 'wearer' })
+  }
+
+  /** The wearer swiped a signal away, or cancelled a trigger countdown. */
+  skip(id: string, cancelled: boolean) {
+    const s = this.signals.find(x => x.id === id)
+    if (!s) return
+    audit('wearer', cancelled ? 'trigger.cancelled' : 'signal.skipped', `${cancelled ? 'Cancelled trigger' : 'Skipped'}: ${s.headline}`, { signal: id })
   }
 
   async undo(id: string) {
     const t = this.trades.find(x => x.id === id)
     if (!t || t.undone) throw new Error('Trade not found')
     t.undone = true
+    audit('wearer', 'order.undo', `Undo ${t.side} ${t.qty} ${this.sc.base}`, { trade: id })
     return this.execute(t.side === 'SELL' ? 'BUY' : 'SELL', t.qty, `Undo ${t.side.toLowerCase()}`, { skipGuard: true })
   }
 
@@ -459,6 +492,7 @@ class Session {
   addNote(text: string) {
     const n = { who: 'NOTE', text: ascii(text), at: Math.round(this.clock) }
     this.notes.push(n)
+    audit('wearer', 'note', `Voice note: ${n.text}`, {})
     emit({ type: 'note', text: n.text, at: n.at })
   }
 
@@ -500,6 +534,7 @@ class Session {
         message = 'Did not catch an action'
     }
     emit({ type: 'command', transcript: ascii(transcript), action, note, message })
+    audit('wearer', 'voice.command', `"${ascii(transcript)}" → ${cmd.intent}`, { intent: cmd.intent, action })
   }
 
   // -------------------------------------------------------------------------
@@ -551,6 +586,7 @@ class Session {
     if (this.status !== 'live') return
     this.stop()
     this.status = 'ended'
+    audit('system', 'session.end', `Ended ${this.sc.name} · P&L ${usd(this.pnl)} · ${this.trades.length} trades`, { pnl: this.pnl, position: this.position })
     emit({ type: 'snapshot', snapshot: this.snapshot() })
 
     const executed = this.trades.filter(t => !t.reason.startsWith('Undo'))
@@ -612,6 +648,9 @@ class Session {
         : [nb.p('No trades.')]),
       nb.h2('Voice notes'),
       ...(this.notes.length ? this.notes.map(n => nb.bullet(`${fmtClock(n.at)} · ${n.text}`)) : [nb.p('None.')]),
+      nb.h2('Audit trail'),
+      nb.p(`Tamper-evident log (SHA-256 chain): ${auditVerify().ok ? 'verified' : 'BROKEN'}. Who acted: wearer, rule, ai, guard, system.`),
+      ...auditRecent(200, this.sessionId ?? undefined).map(e => nb.bullet(`${e.ts.slice(11, 19)} · ${e.actor} · ${e.type} · ${e.summary} · #${e.hash.slice(0, 10)}`)),
       nb.divider(),
       nb.h2('Transcript'),
       ...this.captions.map(c => nb.p(`${fmtClock(c.at)}  ${c.who}: ${c.text}`)),
@@ -627,6 +666,7 @@ class Session {
         .filter(Boolean)
         .join('\n'),
     )
+    audit('system', 'journal.saved', `Session journal: Notion ${notionUrl ? 'saved' : 'off'} · Telegram ${telegram ? 'sent' : 'off'}`, { notionUrl })
     emit({ type: 'recap', lines: [...statLines, ...bullets.map(b => ascii(b))], notionUrl, telegram })
   }
 }

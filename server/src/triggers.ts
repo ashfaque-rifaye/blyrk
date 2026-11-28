@@ -28,8 +28,11 @@ export function parsePlaybookLine(line: string, source: Trigger['source'], at = 
 /** The scenario's playbook plus every rule on the trader's Notion playbook page. */
 export async function loadPlaybook(scenarioLines: string[] = DEFAULT_PLAYBOOK): Promise<Trigger[]> {
   const notion = (await readPlaybookLines()) ?? []
+  // A rule in both places arms once (as the Notion rule).
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const fromNotion = new Set(notion.map(norm))
   return [
-    ...scenarioLines.map(l => parsePlaybookLine(l, 'playbook')),
+    ...scenarioLines.filter(l => !fromNotion.has(norm(l))).map(l => parsePlaybookLine(l, 'playbook')),
     ...notion.map(l => parsePlaybookLine(l, 'notion')),
   ].filter((t): t is Trigger => !!t)
 }

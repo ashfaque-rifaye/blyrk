@@ -59,6 +59,7 @@ export interface Snapshot {
   scenarioTitle: string
   scenarios: { id: string; name: string; base: string }[]
   tour: boolean
+  sessionId: string | null
   price: number
   changePct: number
   position: { qty: number; entry: number }
@@ -81,6 +82,7 @@ export type BusEvent =
   | { type: 'toast'; text: string }
   | { type: 'armed'; trigger: Trigger }
   | { type: 'guard'; text: string }
+  | { type: 'audit'; entry: import('./audit.js').AuditEntry }
 
 const clients = new Set<Response>()
 

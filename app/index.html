@@ -15,7 +15,7 @@
         -webkit-text-size-adjust: 100%;
         overscroll-behavior: none;
       }
-      main { display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 20px 18px; box-sizing: border-box; }
+      main { display: flex; flex-direction: column; gap: 10px; height: 100%; padding: 14px 12px; box-sizing: border-box; }
       header { display: flex; align-items: center; gap: 10px; }
       header svg { width: 34px; height: 34px; filter: drop-shadow(0 0 6px rgba(61,255,122,.5)); }
       header b { font-size: 22px; letter-spacing: .08em; }
@@ -41,6 +41,9 @@
       <div id="app">Companion is running. Look at your glasses.</div>
       <div id="event"></div>
       <div id="feed"></div>
+      <!-- The full Blyrk Console (triggers, activity, audit) opens in the browser; it syncs live with the glasses.
+           Not an iframe: an embedded frame would capture the Even bridge's events. -->
+      <a id="console" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px;border-radius:10px;background:#3dff7a;color:#04120a;font-weight:700;text-decoration:none">Open Blyrk Console</a>
       <button id="sound" type="button">Play event audio on this phone</button>
     </main>
     <script type="module" src="/src/main.ts"></script>

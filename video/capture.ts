@@ -4,8 +4,11 @@
 //
 // Prereqs: server :8790, app :5173, simulator with --automation-port 9898,
 // intro already seen (the app opens on the scenario picker after the splash).
-import { mkdirSync, rmSync, writeFileSync, utimesSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
+import puppeteer, { type Page } from 'puppeteer-core'
+import { BROWSER } from './snap.ts'
 
 const SIM = 'http://127.0.0.1:9898'
 const API = 'http://127.0.0.1:8790'
@@ -23,6 +26,7 @@ const t0 = Date.now()
 const now = () => (Date.now() - t0) / 1000
 const events: { t: number; e: any }[] = []
 const frames: { t: number; file: string }[] = []
+const surfaces: Record<string, { t: number; file: string }[]> = { desk: [], phone: [] }
 let running = true
 const log = (m: string) => console.log(`[capture ${now().toFixed(1).padStart(5)}s] ${m}`)
 
@@ -40,6 +44,39 @@ async function recordFrames() {
     }
     await sleep(Math.max(0, 125 - (Date.now() - ts)))
   }
+}
+
+/** Record the web console (desktop) and the Even-app companion view (phone) at ~3 fps. */
+async function recordSurfaces() {
+  // One browser per surface: a background tab in a shared browser gets throttled.
+  const ARGS = ['--hide-scrollbars', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']
+  const browsers: Awaited<ReturnType<typeof puppeteer.launch>>[] = []
+  const open = async (name: string, url: string, w: number, h: number, scale: number) => {
+    const browser = await puppeteer.launch({ executablePath: BROWSER, headless: true, args: ARGS })
+    browsers.push(browser)
+    const page = await browser.newPage()
+    await page.setViewport({ width: w, height: h, deviceScaleFactor: scale })
+    await page.goto(url, { waitUntil: 'networkidle2' })
+    mkdirSync(join(OUT, name), { recursive: true })
+    return page
+  }
+  const desk = await open('desk', `${API}/console/`, 1600, 1000, 1)
+  const phone = await open('phone', `${API}/console/?embed=1`, 390, 844, 2)
+  let i = 0
+  const shoot = async (name: string, page: Page) => {
+    const file = `f${String(i).padStart(5, '0')}.jpg`
+    await page.screenshot({ path: join(OUT, name, file) as `${string}.jpg`, type: 'jpeg', quality: 85 })
+    surfaces[name].push({ t: now(), file })
+  }
+  while (running) {
+    const ts = Date.now()
+    // The phone view follows the action: activity tab once trades start.
+    if (events.some(x => x.e.type === 'trade') && i % 30 === 0) await phone.evaluate(() => (document.querySelector('[data-go="audit"]') as HTMLElement)?.click()).catch(() => {})
+    await Promise.all([shoot('desk', desk), shoot('phone', phone)]).catch(() => {})
+    i++
+    await sleep(Math.max(0, 330 - (Date.now() - ts)))
+  }
+  await Promise.all(browsers.map(b => b.close()))
 }
 
 async function recordEvents() {
@@ -84,13 +121,22 @@ async function main() {
   mkdirSync(FRAMES, { recursive: true })
   await post(`${API}/api/session/end`).catch(() => {})
   await post(`${API}/api/scenario`, { id: scenario })
+  // Start clean: drop voice triggers left over from earlier runs.
+  const old = await fetch(`${API}/api/triggers`).then(r => r.json())
+  for (const t of old.triggers ?? []) if (t.source === 'voice') await fetch(`${API}/api/triggers/${t.id}`, { method: 'DELETE' })
   void recordEvents()
   void recordFrames()
+  void recordSurfaces()
 
-  log('reload app -> splash')
-  const main = resolve('../app/src/main.ts')
-  utimesSync(main, new Date(), new Date())
-  await sleep(5200) // splash + picker settles
+  // A fresh simulator per capture: hot reloads leave its event bridge attached
+  // to the old page. It opens on the Blyrk splash, then the scenario picker.
+  log('launch simulator -> splash')
+  const sim = spawn('evenhub-simulator', ['"http://localhost:5173/?intro=skip"', '--automation-port', '9898'], { shell: true, stdio: 'ignore' })
+  for (let i = 0; i < 60; i++) {
+    if ((await fetch(`${SIM}/api/ping`).then(r => r.text()).catch(() => '')) === 'pong') break
+    await sleep(250)
+  }
+  await sleep(5600) // splash + picker settles
 
   log('arm a word trigger by voice (typed)')
   const armText: Record<string, string> = {
@@ -128,11 +174,13 @@ async function main() {
     if (events.some(x => x.e.type === 'recap')) break
     if (now() > 240) throw new Error('capture timed out')
   }
-  await sleep(9000) // hold on the recap
+  await sleep(14000) // hold on the recap (Notion + Telegram finish)
   running = false
-  await sleep(300)
+  await sleep(1500)
   writeFileSync(join(OUT, 'events.json'), JSON.stringify(events))
   writeFileSync(join(OUT, 'frames.json'), JSON.stringify(frames))
+  writeFileSync(join(OUT, 'surfaces.json'), JSON.stringify(surfaces))
+  spawn('taskkill', ['/PID', String(sim.pid), '/T', '/F'], { shell: true, stdio: 'ignore' })
   log(`saved ${frames.length} frames, ${events.length} events -> ${OUT}`)
   process.exit(0)
 }

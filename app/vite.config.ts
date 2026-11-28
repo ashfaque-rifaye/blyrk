@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://127.0.0.1:8790', changeOrigin: true },
       '/audio': { target: 'http://127.0.0.1:8790', changeOrigin: true },
+      '/console': { target: 'http://127.0.0.1:8790', changeOrigin: true },
     },
   },
   build: { target: 'esnext' },

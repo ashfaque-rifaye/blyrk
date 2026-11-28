@@ -31,3 +31,6 @@ server/public/audio/*/*.mp3
 video/assets/test/
 video/out/
 video/assets/narration/*.raw.wav
+
+# Audit trail (local, tamper-evident)
+server/audit/

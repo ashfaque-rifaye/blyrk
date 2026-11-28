@@ -27,6 +27,23 @@ export async function ticker(symbol = config.symbol): Promise<Ticker> {
   throw new Error('No Binance price source reachable')
 }
 
+// Local clocks drift; Binance rejects signed requests stamped in its future.
+let offsetMs = 0
+let offsetAt = 0
+async function serverNow() {
+  if (Date.now() - offsetAt > 5 * 60_000) {
+    try {
+      const t0 = Date.now()
+      const j = await getJson(`${config.binanceBaseUrl}/api/v3/time`)
+      offsetMs = j.serverTime - Math.round((t0 + Date.now()) / 2)
+      offsetAt = Date.now()
+    } catch {
+      /* keep the last offset */
+    }
+  }
+  return Date.now() + offsetMs - 250
+}
+
 function sign(query: string) {
   return createHmac('sha256', config.binanceSecret).update(query).digest('hex')
 }
@@ -47,7 +64,7 @@ export async function marketOrder(symbol: string, side: 'BUY' | 'SELL', qty: num
     quantity: qty.toFixed(decimals),
     newOrderRespType: 'FULL',
     recvWindow: '5000',
-    timestamp: String(Date.now()),
+    timestamp: String(await serverNow()),
   })
   const query = params.toString()
   const r = await fetch(`${config.binanceBaseUrl}/api/v3/order?${query}&signature=${sign(query)}`, {
