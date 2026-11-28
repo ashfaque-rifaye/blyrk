@@ -1,69 +1,105 @@
 <p align="center"><img src="brand/blyrk-icon-192.png" alt="Blyrk icon" width="96" /></p>
-<p align="center"><img src="brand/blyrk-logo-dark.png" alt="Blyrk" width="720" /></p>
+<p align="center"><img src="brand/blyrk-logo-dark.png" alt="Blyrk" width="640" /></p>
 
-# Blyrk
+<h3 align="center">Limit orders fire on price. Blyrk fires on words.</h3>
 
-**Limit orders fire on price. Blyrk fires on words.**
+<p align="center">
+Live captions that can trade, on <b>Even Realities G2</b> smart glasses and the <b>R1</b> ring.<br/>
+Built for the <a href="https://dorahacks.io/hackathon/even-realities/detail">Heads Up: Even Realities Hackathon</a> · Track: <b>Exchanges &amp; Stocks</b> · also eligible for <i>Best Telegram integration</i>
+</p>
 
-**Live captions that can trade.** Blyrk listens to market-moving events (a Fed press conference, a CPI print, an earnings call, a voice note in your trading group) and puts the words on your **Even Realities G2** glasses. When something is said that moves your position, Blyrk shows the exact quote, the impact on *your* P&L and one action. One tap executes it on Binance (testnet), posts the trade card to Telegram, and the whole session lands in Notion.
+<p align="center">
+<img alt="Even Realities G2" src="https://img.shields.io/badge/Even%20Realities-G2%20%2B%20R1-3dff7a?labelColor=0b1a10" />
+<img alt="Even Hub SDK" src="https://img.shields.io/badge/Even%20Hub%20SDK-0.0.16-3dff7a?labelColor=0b1a10" />
+<img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Node%20%2B%20Vite-3dff7a?labelColor=0b1a10" />
+<img alt="Claude Haiku" src="https://img.shields.io/badge/Claude-Haiku%205.5-3dff7a?labelColor=0b1a10" />
+<img alt="Gemini" src="https://img.shields.io/badge/Gemini-Vertex%20AI-3dff7a?labelColor=0b1a10" />
+<img alt="Binance" src="https://img.shields.io/badge/Binance-Spot%20Testnet-3dff7a?labelColor=0b1a10" />
+</p>
 
-Built for the [Heads Up: Even Realities Hackathon](https://dorahacks.io/hackathon/even-realities/detail) (TVM Ventures × Daos Hub, Nov 23–29, 2026).
+<p align="center"><a href="docs/media/blyrk-demo-720p.mp4"><img src="docs/img/hero.jpg" alt="Watch the Blyrk demo (2:59)" width="820" /></a><br/><sub>▶ <a href="docs/media/blyrk-demo-720p.mp4">Watch the 2:59 demo</a> (720p, in this repo) · recorded from the Even Hub simulator and real sessions</sub></p>
 
-**Track:** Exchanges & Stocks (Binance) · also eligible for *Best Telegram integration*
+---
 
-> Built during the hackathon (Nov 23–29, 2026). Runs fully in the Even Hub simulator with **zero keys** (replay scenarios, paper fills, keyword rules); add keys for Claude, Gemini, Binance testnet, Telegram and Notion to light everything up.
+**Blyrk** captions the market event you are listening to, right on the lens. When someone says something that moves your position, it shows **the exact quote, the move since it was said, and one action**. It can pull up a live read on any US stock, and take a voice order on **stocks, shorts, options and futures**. Everything syncs to your phone, a web console, Telegram and Notion, with a tamper-evident audit trail.
+
+> Runs fully in the Even Hub simulator with **zero keys** (replays, paper fills, keyword rules). Add keys for Claude, Gemini, Binance Spot Testnet, Telegram and Notion to light up each integration. [Run it in 60 seconds ↓](#run-it-in-60-seconds)
+
+## Contents
+
+[The problem](#the-problem) · [What it does](#what-it-does) · [Results](#results) · [How it works](#how-it-works) · [On the glasses](#on-the-glasses) · [Scenarios](#scenarios) · [Safety](#safety) · [AI, cost and monitoring](#ai-cost-and-monitoring) · [Run it](#run-it-in-60-seconds) · [Configuration](#configuration) · [API](#api) · [Project layout](#project-layout) · [The demo film](#the-demo-film) · [Hackathon notes](#hackathon-notes)
 
 ## The problem
 
-Markets move in seconds on *words*: "not appropriate to cut", "guidance raised", "we see no recession". Traders watch the stream, a chart and an order ticket at the same time. By the time they've read the headline on X and switched to the exchange app, the move is gone. Afterwards nobody remembers why they traded.
+Markets move on **words**. One earnings call is about nine thousand words; one sentence in it, "we are lowering guidance", reprices the stock in seconds. People who hold positions have day jobs: by the time they unlock a phone, find the headline, open the broker and size the order, the move is priced in. Afterwards, nobody remembers why they traded.
 
-Smart glasses already do live captions (Meta Ray-Ban Display). Nobody has connected captions to *your positions* and *your exchange*.
+Glasses are the only screen already in front of your eyes when the words are spoken. Smart glasses can caption speech; nobody had connected those captions to *your* positions and *your* broker.
 
-## What makes Blyrk different
+## What it does
 
-- **Word triggers ("say-if orders").** *Limit orders fire on price. Blyrk fires on words.* Arm "If they say the labor market is weakening, sell a quarter" by voice, or keep your rules in a Notion playbook. Claude matches **meaning**, not keywords: "a December cut is not a foregone conclusion" fires "if the chair rules out a December cut". The order auto-executes after a 3-second, swipe-to-cancel countdown.
-- **Position-aware signal cards.** The exact quote, a headline, and the live move since the quote in dollars on *your* position.
-- **Hawk–Dove meter.** A tone needle in the lens header that moves with every statement.
-- **Reflex Guard.** Pre-trade checks (size, pace, stale-quote drift, session loss limit) that block impulsive taps.
-- **Blyrk Alpha.** The recap scores your session against simply holding, and against following every signal.
-- **Telegram both ways, Notion both ways.** Trade cards out, voice notes in; playbook in, session journal out.
-- **Metered, multi-model AI.** Claude Haiku → Gemini (Vertex AI, AI Studio) → rules, with per-call cost, a hard budget and endpoint health checks. A full session costs about $0.002.
+### 1. Word triggers: orders that fire on what is said
 
-Full feature list and the 3-minute demo script: [docs/DEMO.md](docs/DEMO.md).
+<img src="docs/img/pov-trigger.jpg" alt="Inside the G2: a word trigger fires during an earnings call" width="100%" />
 
-## Try it in 60 seconds (no glasses, no keys)
+Arm a rule by voice, *"if they mention negative cash flow or drawing on credit, sell another quarter"*, or keep rules as plain sentences in a **Notion playbook**. Claude matches **meaning, not keywords**: "we are lowering first quarter revenue guidance" fires "if they cut guidance". The lens shows the rule, the quote, the move since the words and your P&L, then auto-executes after a **3-second, swipe-to-cancel** countdown.
 
-1. Start the server, the app and the simulator (see **Setup** below).
-2. The lens shows the **Blyrk logo**, then a 5-card intro to the capabilities.
-3. Pick **▶ Guided tour** in the scenario list. The event plays in real time with its own voices (on the Broadcast page `http://localhost:8790/broadcast/` and the phone companion) and the lens coaches you: `TIP > Claude flagged it · tap = act · swipe = skip`.
+### 2. Ticker lens: analyze a US stock, then trade it by voice
 
-### Scenarios (real time; crypto on live Binance prices, stocks on a paper broker)
+<img src="docs/img/pov-analysis.jpg" alt="Inside the G2: NVDA analysis with an intraday chart" width="100%" />
 
-| Scenario | Event | Asset | Built-in word trigger |
-|---|---|---|---|
-| Q4 earnings call | A chipmaker beats on revenue, then cuts guidance; free cash flow turns negative | NWSC (fictional stock, paper broker) | If they cut guidance, sell 50% |
-| Repo rate decision | A central bank cuts the repo rate 25 bp and turns accommodative | KSTRL (fictional housing lender, ₹, paper broker) | If the governor signals more cuts ahead, buy 25% |
-| FOMC presser | Central bank press conference, live Q&A | BTC | If the chair rules out a December rate cut, sell 50% |
-| CPI print | Inflation release read live on a markets desk | BTC | If core inflation comes in hotter than expected, sell 50% |
-| Core devs call | Protocol developers discuss an upgrade | ETH | If the upgrade is delayed, sell 50% |
-| Desk voice notes | Your trading desk's Telegram voice notes | SOL | If someone mentions a token unlock, sell 25% |
-| Live microphone | Whatever you are listening to | any | your Notion playbook + whatever you arm by voice |
+Say **"Analyze Nvidia"**. The lens shows real market data: price and change, an **intraday chart with VWAP** (drawn as an image on the 576×288 display), RSI, trend, support and resistance, volume vs. average, live volatility, and a one-line read that describes the numbers and never recommends a trade.
 
-All scenario lines, companies and officials are fictional and written for Blyrk; each is voiced (two speakers, Gemini TTS) and aligned so captions fire with the audio.
+<img src="docs/img/pov-order.jpg" alt="Inside the G2: a voice order for NVDA puts with cost and max loss" width="100%" />
 
-### Everything stays in sync
+Then speak the order on any instrument. It is priced from live data, and you see the cost and **max loss** before you confirm with one press of the ring:
+
+| Say | Lens shows before you confirm | Reflex Guard |
+|---|---|---|
+| "Buy two Nvidia puts, one forty five strike, expiring next Friday" | `BUY 2 NVDA 145P 12/04` · Black-Scholes premium on live realized volatility · cost and max loss | size, pace, defined risk, drift |
+| "Short one micro Nasdaq future" | `SHORT 1 MNQ Dec` · live front-month price · $ per point · notional | micro contracts only (max 2), pace, stop, drift |
+| "Short 20 shares of Tesla" | price, notional, "risk: unlimited, stop advised" | size, pace, drift |
+
+Naked short options are blocked. Fills go to Blyrk's paper broker at a fresh price, with an order id, a Telegram card and an audit entry.
+
+### 3. The R1 ring is the remote
+
+Every action works from the **Even Realities R1** ring as well as the glasses' touch pads: **press** to act, **swipe** to skip a signal or cancel a trigger, **hold** to talk (orders, notes, new triggers), **double press** to end the session and save the journal.
+
+### 4. In sync everywhere
+
+<img src="docs/img/sync.jpg" alt="Phone, web console, lens, Telegram, Notion and the audit trail in sync" width="100%" />
 
 | Surface | What it does |
 |---|---|
-| **G2 glasses** | Captions, signal cards, word triggers, one-tap orders, voice commands |
-| **Even Realities app (phone)** | Companion: live transcript, event audio (the G2 has no speaker), link to the console |
-| **Blyrk Console** (`/console`, any browser, phone or desktop) | Live session, lens mirror, tone, P&L, arm/disarm word triggers, activity, session history; can start a scenario that the glasses pick up |
-| **Telegram** (`@Blyrk_bot`) | Alerts when listening starts, triggers arm, Reflex Guard blocks; trade cards with the quote that caused them; session recap |
-| **Notion** | Playbook page (word triggers in, as plain sentences) and a journal page per session (recap, alpha, triggers, signals, trades with Binance order ids, notes, audit trail, transcript) |
-| **Analytics** (Console → Analytics) | Price tape with every signal and fill, hawk/dove tone line, and per call: latency, the move 10 s and 30 s later, right or wrong, the edge acting on it earned; hit rate, vs. holding, if-followed-all (`GET /api/analytics`) |
-| **Audit trail** | Append-only, SHA-256 hash-chained log of every decision and who acted (wearer, rule, ai, guard, system); `GET /api/audit`, `/api/audit/verify` |
+| **G2 glasses** | Captions, signal and trigger cards, the ticker lens, voice orders, fills |
+| **Even Realities app (phone)** | The Blyrk page: live transcript, signals, triggers and fills, event audio (the G2 has no speaker), link to the console |
+| **Blyrk Console** (`/console`, desktop or phone) | Live session, lens mirror, hawk/dove tone, P&L, arm and disarm word triggers, analytics, activity, session history |
+| **Telegram** (your bot) | Alerts when listening starts, triggers arm, Reflex Guard blocks; trade cards with the quote that caused them; the recap. Voice notes sent to the bot are transcribed into the session. |
+| **Notion** | Playbook in (word triggers as plain sentences) and a journal page per session out: recap, alpha, triggers, signals, trades with order ids, notes, audit trail, transcript |
+| **Audit trail** | Append-only, SHA-256 hash-chained log of every decision and who acted: `wearer`, `rule`, `ai`, `guard` or `system` |
 
-### Measured, not guessed
+<img src="docs/img/phone.jpg" alt="The Blyrk page in the Even Realities phone app, and the console's audit trail" width="100%" />
+
+### 5. Session analytics: measured, not guessed
+
+<img src="docs/img/console-analytics.jpg" alt="Console analytics: price tape, signals, latency, +10 s / +30 s move, edge" width="100%" />
+
+Every call Blyrk made: its latency, the move 10 s and 30 s later, right or wrong, and the edge acting on it earned. Plus hit rate, the result vs. simply holding, and what following every signal would have made.
+
+### All lens screens (real captures from the Even Hub simulator)
+
+<img src="docs/img/lens-screens.png" alt="Lens screens: word trigger armed, trigger fired, filled, NVDA analysis, voice order, paper broker fill" width="100%" />
+
+## Results
+
+From the sessions recorded for the demo (real captures, not mock-ups):
+
+| Session | What happened | Result |
+|---|---|---|
+| **Q4 earnings call** (stock, paper broker) | Two word triggers sold 30 and 8 shares into the guidance cut and the cash-flow warning. No taps. | **+$73.50 vs. holding** on 60 shares |
+| **Repo rate decision** (₹, paper broker) | The trigger Maya spoke bought 100 shares seconds after the cut | **+₹4,972 vs. holding** |
+| **Fed press conference** (BTC, Binance Spot Testnet) | A playbook trigger, a tap and a voice trigger | Orders **#18664399, #18664459, #18664523** |
+| **Ticker lens** (real NVDA data, close 11/27) | Analysis, then two orders by voice | BUY 2 NVDA 145P 12/04 @ $5.71 (max loss $1,142); SHORT 1 MNQ Dec @ 26,765 |
 
 `npm run eval` (server) runs a labeled set through the live model chain:
 
@@ -72,87 +108,95 @@ All scenario lines, companies and officials are fictional and written for Blyrk;
 | Market-moving line detection (24 lines) | **22 / 24** |
 | Word-trigger paraphrase matching (10 cases, incl. 4 must-not-fire) | **10 / 10** |
 | Latency, quote → verdict (Claude Haiku) | median **1.4 s**, p90 2.0 s |
-| AI cost of a full session | **~$0.002** |
+| AI cost of a full session | **≈ $0.002** |
 
 ## How it works
 
+<img src="docs/img/architecture.jpg" alt="How Blyrk works: glasses, plugin, understand, decide, act and sync" width="100%" />
+
 ```
- G2 mic / Telegram voice notes / event replay
-            │ 16 kHz PCM, OGG
-            ▼
-   Blyrk server ── speech-to-text ──► live captions ──► G2 lens
+ G2 mic · Telegram voice notes · event replay              "Analyze Nvidia" / voice orders
+            │ 16 kHz PCM, OGG                                          │
+            ▼                                                          ▼
+   Blyrk server ── Gemini (Vertex AI): speech → text      market data (Yahoo Finance chart API)
+            │                                                          │
+            ├─ Claude Haiku: market-moving? which way? which trigger?  ├─ technicals + one-line read
+            ├─ rules engine: your position + signal → one sized action ├─ Black-Scholes on live vol
+            ├─ Reflex Guard: size · pace · drift · risk · loss         ┘
             │
-            ├─ Claude: "is this market-moving? which way? quote it"
-            │
-            ├─ rules engine: your position + signal ─► one suggested action
-            │
-            ├─ Binance (testnet): price feed + order on one tap
-            ├─ Telegram: trade cards out, voice notes in
-            └─ Notion: session timeline, quotes, trades, AI recap
+            ├─ Binance Spot Testnet (crypto) · paper broker (stocks, options, futures)
+            ├─ SSE → G2 lens · phone · console      ├─ Telegram: cards out, voice notes in
+            └─ Notion: playbook in, journal out     └─ audit: SHA-256 hash chain
 ```
 
-### On the glasses (576×288, monochrome)
+1. **Listen.** The G2 microphone (or a replay, or your desk's Telegram voice notes) becomes live captions on the lens.
+2. **Understand.** Claude Haiku reads every line in context and returns structured JSON: direction, strength, a headline, the verbatim quote, and the id of any trigger it satisfies.
+3. **Decide in code.** A deterministic rules engine sizes every order; the model only labels words. Reflex Guard checks every order before it is sent.
+4. **Act.** Crypto goes to Binance Spot Testnet (signed market orders, real order ids). Stocks, shorts, options and futures go to the paper broker, priced from live data.
+5. **Sync.** Every event is pushed over Server-Sent Events to the glasses, the phone page and the console; trades go to Telegram; the session goes to Notion; every decision goes to the audit chain.
 
-| Screen | What you see | Input |
+## On the glasses
+
+576×288, monochrome green. Text containers update in place (no flicker); the ticker chart is an image (two 280 px image containers, the SDK's limit is 288×144).
+
+| Screen | What you see | Input (touch pad or R1) |
 |---|---|---|
-| **Home** | Position, P&L, "ready" | tap = start listening · hold = voice note |
-| **Live** | Rolling captions, event clock, live price | hold = voice command · double-tap = end |
-| **Signal** | ▼ HAWKISH · the exact quote · BTC move · *your* P&L impact · "Hedge 50%?" | tap = execute · swipe = skip |
-| **Trigger fired** | IF *your condition* · HEARD *the quote* · AUTO SELL in 3s | swipe = cancel · tap = now |
-| **Done** | Fill price, "posted to Telegram" | tap = undo (5 s) |
-| **Recap** | Signals, trades, P&L · saved to Notion | double-tap = exit |
+| **Event picker** | Scenarios, live microphone, guided tour | press = start · hold = voice |
+| **Live** | Rolling captions, event clock, hawk/dove needle, live price, armed triggers | hold = voice · double press = end |
+| **Signal** | `▼ RISK OFF ■■□` · the exact quote · move since quote · *your* P&L · one action | press = execute · swipe = skip |
+| **Trigger fired** | IF *your condition* · HEARD *the quote* · AUTO SELL in 3 s | swipe = cancel · press = now |
+| **Ticker analysis** | Intraday chart + VWAP, RSI, trend, levels, volume, IV, one-line read | hold = speak an order · swipe = back |
+| **Voice order** | What you said · the order · price, cost, max loss · Guard checks | press = confirm · swipe = cancel |
+| **Filled** | Fill price, order id, Reflex Guard checks, "posted to Telegram" | press = undo (5 s, session orders) |
+| **Recap** | Signals, trades, triggers fired, P&L vs. holding, saved to Notion | press = new session · double press = exit |
 
-### Ticker lens: analyze a US stock, then trade it by voice
+**Voice (hold to talk):** "sell half", "flatten", "note: the chair sounded unsure", "if they say X, sell a quarter", "analyze Nvidia", "buy two Nvidia puts, one forty five strike, next Friday", "short one micro Nasdaq future". Gemini transcribes; Claude parses the intent; you confirm with a press.
 
-Say **"Analyze Nvidia"** and the lens shows real market data (Yahoo Finance public chart API): price and change, an intraday chart with VWAP (drawn as an image on the lens), RSI, trend (20 vs 50 bars), the day's range, support and resistance, volume vs. average, realized volatility, and a one-line read from Claude that describes the numbers and never recommends a trade.
+## Scenarios
 
-Then speak the order, on any instrument:
+Real-time replays with their own voices; captions fire in sync with the audio. Crypto uses live Binance prices; stocks use the paper broker.
 
-| Say | Lens shows before you confirm | Reflex Guard |
-|---|---|---|
-| "Buy two Nvidia puts, one forty five strike, expiring next Friday" | `BUY 2 NVDA 145P 12/04` · premium from Black-Scholes on live realized vol · cost and **max loss** | size, pace, defined risk, drift |
-| "Short one micro Nasdaq future" | `SHORT 1 MNQ Dec` · live front-month price · $ per point · notional | micro contracts only (max 2), pace, stop, drift |
-| "Short 20 shares of Tesla" | price, notional, "risk: unlimited, stop advised" | size, pace, drift |
+| Scenario | Event | Asset | Built-in word trigger |
+|---|---|---|---|
+| Q4 earnings call | Northwind Semiconductor beats on revenue, then cuts guidance; free cash flow turns negative | NWSC (paper) | If they cut guidance, sell 50% |
+| Repo rate decision | A central bank cuts the repo rate 25 bp and turns accommodative | KSTRL, ₹ (paper) | If the governor signals more cuts ahead, buy 25% |
+| FOMC presser | Central bank press conference, live Q&A | BTC | If the chair rules out a December rate cut, sell 50% |
+| CPI print | Inflation release read live on a markets desk | BTC | If core inflation comes in hotter than expected, sell 50% |
+| Core devs call | Protocol developers discuss an upgrade | ETH | If the upgrade is delayed, sell 50% |
+| Desk voice notes | Your trading desk's Telegram voice notes | SOL | If someone mentions a token unlock, sell 25% |
+| Live microphone | Whatever you are listening to | any | your Notion playbook + whatever you arm by voice |
 
-One press of the R1 ring confirms; the paper broker fills at a fresh price, posts a Telegram card and writes the audit trail. Naked short options are blocked.
+All scenario speakers, companies and officials are fictional and written for Blyrk. NVDA and Nasdaq futures data in the ticker lens is real.
 
-### The R1 ring
+## Safety
 
-Every lens input works from the **Even Realities R1** ring as well as the glasses' touch pads: **press** to act, **swipe** to skip a signal or cancel a trigger countdown, **hold** to talk (orders, notes, new word triggers), **double press** to end the session and save the journal.
+- **Testnet and paper only.** No user funds are held. API keys live only on the server, never in the glasses app.
+- **The model labels, code decides.** Claude labels what was *said*; a deterministic rules engine sizes every order. Market reads describe numbers and never recommend trades. Not financial advice.
+- **Nothing executes on its own** except a rule the wearer armed, and that has a 3-second cancel window.
+- **Reflex Guard** on every order: max size, trades per minute, stale-quote drift, session loss limit, defined risk for options, micro-only futures; naked short options are blocked.
+- **Undo** within 5 seconds for session orders, and every action is in the hash-chained audit trail (`GET /api/audit/verify`).
 
-### Voice modes
-
-1. **Listen:** ambient captions from the G2 mic (or a scripted replay for demos).
-2. **Command (hold to talk):** "sell a quarter", "note: Powell sounded uncertain", "flatten". Claude parses it into an action you confirm with a tap.
-3. **Voice notes:** dictate a thought mid-session; it's timestamped into the Notion recap. Voice notes sent to the Telegram bot during a session are transcribed and analyzed too.
-
-### Safety
-
-- Testnet / paper only. No user funds are held. No financial advice: Claude labels what was *said*; a deterministic rules engine sizes the suggestion; nothing executes without your tap; every trade has a 5-second undo.
-- API keys stay on the server and are never shipped in the glasses app.
-
-## AI models, cost and monitoring
+## AI, cost and monitoring
 
 | Job | Default model | Fallbacks |
 |---|---|---|
-| Is this line market-moving? Voice-command parsing. Session recap. | Claude Haiku 5.5 | Gemini 2.5 Flash-Lite (Vertex AI) → Gemini 3.5 Flash-Lite (AI Studio) → keyword rules |
+| Market-moving detection, trigger matching, voice-command parsing, ticker read, recap | Claude Haiku 5.5 (structured output) | Gemini 2.5 Flash-Lite (Vertex AI) → Gemini 3.5 Flash-Lite (AI Studio) → keyword rules |
 | Speech-to-text (G2 mic, Telegram voice notes) | Gemini 2.5 Flash-Lite (Vertex AI) | Gemini 3.5 Flash-Lite (AI Studio) → any OpenAI-compatible endpoint |
 
 - **Every call is metered**: tokens (text, audio, output incl. thinking), cost, latency and endpoint go to `server/usage.json`.
 - **Hard budget**: `USAGE_BUDGET_USD` (default $1). Once reached, Blyrk stops calling models and falls back to keyword rules.
-- **Endpoint health**: per-endpoint error rate and latency; three consecutive failures pause that endpoint for 60 s (circuit breaker) and the next provider takes over.
-- **Model guardrail**: only Claude Haiku/Sonnet and priced Gemini Flash-Lite models are allowed (`assertModelAllowed`).
+- **Endpoint health**: per-endpoint error rate and latency; three consecutive failures pause an endpoint for 60 s (circuit breaker) and the next provider takes over.
+- **Model guardrail**: only Claude Haiku / Sonnet and priced Gemini models are allowed (`assertModelAllowed`).
 
 ```bash
 npm run usage            # tokens + cost per model, endpoint health
 npm run usage:google 24  # Google's own Vertex AI numbers (Cloud Monitoring) vs. Blyrk's meter
-npm run selftest <wav>   # one tiny call per provider + transcription
-curl localhost:8790/api/usage
+npm run check-keys       # which integrations are configured and reachable
+npm run selftest <wav>   # one tiny call per provider + a transcription
+npm run eval             # the labeled accuracy / latency set above
 ```
 
-A full 80-second replay session with live Claude analysis costs about **$0.002**.
-
-## Setup
+## Run it in 60 seconds
 
 Requires Node.js 20+ (developed on Node 22).
 
@@ -160,42 +204,85 @@ Requires Node.js 20+ (developed on Node 22).
 # Even Hub tooling (global)
 npm install -g @evenrealities/evenhub-cli @evenrealities/evenhub-simulator
 
-# Backend
+# 1. Backend
 cd server
-cp .env.example .env      # fill in the keys you have; everything is optional in demo mode
+cp .env.example .env      # every key is optional: missing services fall back to demo / paper mode
 npm install
 npm run dev               # http://localhost:8790
 
-# Glasses app (second terminal)
+# 2. Glasses app (second terminal)
 cd app
 npm install
 npm run dev               # http://localhost:5173 (proxies /api to the server)
 
-# Simulator (third terminal)
+# 3. Simulator (third terminal)
 cd app
 npm run simulate
 ```
 
-Click the green canvas to tap, double-click to double-tap, hold for long press.
+Then in the simulator: the Blyrk logo, a short intro, and the event picker. Pick **▶ Guided tour** and the lens coaches you through the first signal, trigger and fill. Click the canvas to press, double-click to double press, hold for long press (voice).
 
-**On real G2 glasses:** `npx evenhub qr --url http://<your-LAN-ip>:5173` and scan it with the Even Realities App.
+- **Console:** http://localhost:8790/console/ (desktop or phone)
+- **Broadcast / TV view with the event audio:** http://localhost:8790/broadcast/
+- **Real G2 glasses:** `npx evenhub qr --url http://<your-LAN-ip>:5173` and scan it with the Even Realities app.
+- **Package:** `cd app && npm run pack` builds an `.ehpk`. Set `VITE_API_BASE` to a reachable server first, since the glasses' WebView can't reach `localhost` on your laptop.
+
+## Configuration
+
+`server/.env` (copy from [`server/.env.example`](server/.env.example)):
+
+| Variables | Lights up |
+|---|---|
+| `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` | Claude analysis, triggers, voice commands, ticker read, recap |
+| `GEMINI_API_KEY` and/or `VERTEX_PROJECT`, `VERTEX_LOCATION` | Gemini speech-to-text and fallback analysis (Vertex uses gcloud Application Default Credentials) |
+| `BINANCE_API_KEY`, `BINANCE_API_SECRET` | Signed orders on Binance Spot Testnet ([testnet.binance.vision](https://testnet.binance.vision)) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Alerts, trade cards and voice notes in |
+| `NOTION_TOKEN`, `NOTION_PARENT_PAGE_ID`, `NOTION_PLAYBOOK_PAGE_ID` | Session journals out, playbook triggers in |
+| `GUARD_*`, `TRIGGER_AUTO_SECONDS` | Reflex Guard limits and the trigger countdown |
+| `USAGE_BUDGET_USD`, `LLM_ORDER`, `STT_ORDER` | AI budget and provider order |
+
+The ticker lens needs no key (public market data).
+
+## API
+
+The server is the single source of truth; every client listens to `GET /api/stream` (Server-Sent Events).
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/stream` | Live events: snapshot, caption, signal, analysis, command, trade, guard, recap, audit |
+| GET | `/api/state` · `/api/health` · `/api/usage` | Session snapshot · integrations · AI usage and cost |
+| POST | `/api/session/start` · `/api/session/end` · `/api/scenario` | Start a replay or the microphone · end and journal · select a scenario |
+| POST | `/api/audio` | G2 microphone PCM (listen, command or note) |
+| POST | `/api/command/text` · `/api/caption/text` | Same as speaking a command · inject a caption line |
+| POST | `/api/signal/:id/execute` · `/api/signal/:id/skip` | Act on or skip a signal (`?auto=1` for a fired trigger) |
+| POST | `/api/order` · `/api/trade/:id/undo` | Place an order (session asset or an instrument) · undo |
+| GET / POST / DELETE | `/api/triggers` | List, arm, disarm word triggers |
+| GET | `/api/analytics` · `/api/audit` · `/api/audit/verify` | Session analytics · audit entries · verify the hash chain |
 
 ## Project layout
 
 | Path | What |
 |---|---|
-| `app/` | Glasses app: Vite + TypeScript + Even Hub SDK |
-| `server/` | Node backend: session engine, scenarios, Claude, Gemini speech-to-text, Binance, Telegram, Notion, usage meter |
-| `server/public/broadcast/` | The "TV" view of an event, with its voiced audio and a mirror of what reached the lens |
-| `brand/` | Logo (SVG + PNG), G2 splash (288×144 grey), 24×24 store icon |
-| `video/` | Reproducible demo film: `capture.ts` records a real simulator session, `stage/` renders every frame, `render.ts` mixes narration and sound |
+| [`app/`](app/) | Glasses app: Vite + TypeScript + Even Hub SDK. `main.ts` (layouts, input, state), `screens.ts` (every lens screen), `companion.ts` (the phone page) |
+| [`server/src/`](server/src/) | `session.ts` (session engine, Reflex Guard, orders, analytics), `analyst.ts` (Claude prompts and schemas), `markets.ts` (market data, technicals, option pricing), `scenarios.ts`, `llm.ts` / `stt.ts` / `usage.ts` (models, metering), `binance.ts`, `telegram.ts`, `notion.ts`, `audit.ts`, `triggers.ts` |
+| [`server/public/`](server/public/) | Blyrk Console, the broadcast page, voiced scenario audio |
+| [`brand/`](brand/) | Logo, app icon, G2 splash (288×144), YouTube thumbnail |
+| [`video/`](video/) | The reproducible demo film (see below) |
+| [`docs/`](docs/) | [Submission text](docs/SUBMISSION.md), [demo runbook](docs/DEMO.md), README images, the demo film |
 
-## Pre-existing work
+## The demo film
 
-Per the hackathon rules: everything in this repo was built during the hackathon (from Nov 23, 2026) unless listed here.
+The [2:59 film](docs/media/blyrk-demo-720p.mp4) is built from real sessions, not mock-ups:
 
-- `app/` was scaffolded from Even Realities' official [`evenhub-templates/minimal`](https://github.com/even-realities/evenhub-templates) starter (Vite + TypeScript + SDK wiring).
+1. `video/capture.ts <scenario>` drives a fresh Even Hub simulator through a real session (voice-armed trigger, picker, taps) and records the lens at 8 fps, every server event, and the console, phone and analytics pages.
+2. `video/stage4/` composites each frame: the real lens captures over first-person scenes, pill labels pinned to the lens rows, kinetic titles, the architecture.
+3. `video/render4.ts [--4k]` renders it deterministically with headless Chrome and mixes the voice-over (Gemini TTS, verified word by word against the script), the event audio and the score (Lyria).
+4. For 4K, the photo stills and screenshots are AI-upscaled locally with **Real-ESRGAN** on the GPU and the stage renders at 2× pixel density (3840×2160).
 
-## Demo
+Maya, the scenes, the voices and the music are AI-generated.
 
-_Demo video link TBD (up to 3 min)._
+## Hackathon notes
+
+- **Built during the hackathon** (Nov 23 to 29, 2026). Pre-existing work: `app/` was scaffolded from Even Realities' official [`evenhub-templates/minimal`](https://github.com/even-realities/evenhub-templates) starter (Vite + TypeScript + SDK wiring).
+- **Feature requests for the API teams** (background notifications for plugins, larger image containers, word timestamps and VAD on the mic stream, a Binance testnet replay clock, Telegram bot message history): see [docs/SUBMISSION.md](docs/SUBMISSION.md#feature-requests-for-the-api-teams).
+- **Not financial advice.** Testnet and paper trading only.

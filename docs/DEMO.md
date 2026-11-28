@@ -22,6 +22,11 @@
 | 12 | **Blyrk Alpha recap** | "P&L +$19 · vs hold +$8.20 · if every signal followed +$11" | Compares your trades with holding and with following every signal |
 | 13 | **Notion session page** | Recap, alpha, triggers, signals with quotes, trades with order ids, notes, full transcript | Notion API |
 | 14 | **Cost & endpoint monitor** | AI cost shown live on the broadcast page; hard budget cap | Per-call token ledger, circuit breakers, Cloud Monitoring cross-check |
+| 15 | **Ticker lens** | "Analyze Nvidia": intraday chart with VWAP, RSI, trend, levels, volume, IV and a one-line read | Yahoo Finance chart API; chart drawn as two image containers; Claude describes the numbers |
+| 16 | **Options, shorts, futures by voice** | "Buy two Nvidia puts, one forty five strike, next Friday" → cost and max loss → press to confirm | Black-Scholes on live realized vol; live MNQ front month; Reflex Guard for derivatives; paper broker |
+| 17 | **Session analytics** | Console → Analytics: price tape, every call's latency, +10 s / +30 s move, right or wrong, edge | `GET /api/analytics` |
+| 18 | **R1 ring** | Press to act, swipe to cancel, hold to talk, double press to end | Same SDK input events as the touch pads |
+| 19 | **Phone page in the Even app** | Live transcript, signals, triggers and fills; event audio | The plugin's WebView page (`app/src/companion.ts`) |
 
 ## Run it
 
@@ -48,23 +53,24 @@ Screen-record a 1920×1080 desktop with:
 - **right 1/3**: the Even Hub simulator window (the actual glasses display)
 - optional picture-in-picture: Telegram (phone or desktop) and the Notion page at the end
 
-## 3-minute video script
+## The submitted film (v4, 2:59)
 
-| Time | On screen | Narration |
+Built from real captures by `video/render4.ts` (see [video/README.md](../video/README.md)).
+
+| Time | Chapter | What it shows |
 |---|---|---|
-| 0:00–0:15 | Title card, then Broadcast page | "Markets move on words. 'Not a foregone conclusion.' By the time you read the headline, the move is gone. This is Blyrk, on Even Realities G2." |
-| 0:15–0:30 | Simulator Home | "I'm long 0.05 BTC. My Notion playbook already armed a rule: if the chair rules out a December cut, sell half." |
-| 0:30–0:45 | Hold to talk → `WORD TRIGGER ARMED` | "I add one by voice: if they say the labor market is weakening, sell a quarter. Limit orders fire on price. Blyrk fires on words." |
-| 0:45–1:05 | Tap → live captions, tone needle | "Tap, and the press conference becomes captions on my lens. The needle is the room's tone: hawk to dove." |
-| 1:05–1:25 | `TRIGGER FIRED` → auto-sell → `FILLED` + guard chips | "'Not a foregone conclusion.' Claude understood that means no December cut, my trigger fired, three seconds to cancel, sold on Binance testnet. Reflex Guard checked size, pace, drift and loss limits first." |
-| 1:25–1:45 | Dovish card → tap re-add | "Then the balance-sheet news. Dovish. One tap to re-add near the low. The card shows the move since the quote, and what it means for my position." |
-| 1:45–2:00 | Telegram trade card | "Every trade lands in Telegram with the exact quote that caused it." |
-| 2:00–2:20 | Voice note, labor trigger fires | "A voice note, then my labor-market trigger fires on its own." |
-| 2:20–2:45 | Double-tap → Recap → Notion page | "Double-tap to end. Blyrk Alpha: how my trades did against just holding, and what following every signal would have done. The full session, quotes, triggers and transcript, is in Notion." |
-| 2:45–3:00 | Architecture slide | "G2 mic, Gemini on Vertex for speech, Claude Haiku for meaning, Binance, Telegram, Notion. Testnet only, every order needs your tap or your rule, and the whole session cost a fifth of a cent in AI." |
+| 0:00 | Words move markets | Kinetic intro over real TradingView / Yahoo Finance / CNN pages; one Fed sentence; "priced in"; the logo |
+| 0:13 | What Blyrk is | Live captions on the lens: the quote, the move, one action |
+| 0:24 | Maya + the R1 ring | A product designer, 60 shares of Northwind Semiconductor; press, swipe, hold |
+| 0:38 | Q4 earnings call | Voice-armed trigger; CFO cuts guidance; trigger fires, sells 30; cash-flow line fires her voice rule; +$73.50 vs. holding; analytics |
+| 1:29 | Ticker lens | "Analyze Nvidia" on real data; two NVDA puts by voice with max loss; short one micro Nasdaq future |
+| 2:05 | Repo rate + Binance | A repo-rate trigger buys in seconds; real Binance Spot Testnet orders from the Fed presser |
+| 2:25 | In sync + how it works | Phone, console, Telegram, Notion, audit trail together; the architecture lanes and measured bars |
+| 2:46 | Blyrk | The numbers and the tagline |
 
 ## Honesty notes for judges
 
-- The press conference in the demo is a **scripted, fictional replay** written for Blyrk (no real person is quoted). Its price path is scripted so the replay is repeatable; it is labeled `REPLAY` on the lens.
+- Every event in the demo (Fed presser, Northwind Semiconductor earnings call, repo rate decision) is a **scripted, fictional replay** written for Blyrk; no real person or company is quoted. Price paths are scripted so replays are repeatable; the lens labels them `REPLAY`.
+- The ticker lens uses **real market data** (NVDA, Nasdaq futures). Maya, the first-person scenes, the voices and the music in the film are AI-generated.
 - Live mode (`Listen: microphone` in the glasses menu) uses real audio and real Binance testnet prices and fills.
 - Orders go to **Binance Spot Testnet** (or paper fills if no testnet keys). No real funds, no financial advice: Claude labels what was said; sizing is deterministic; nothing executes without a tap or a rule the wearer armed.

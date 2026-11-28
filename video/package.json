@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "render": "tsx render.ts"
+    "capture": "tsx capture.ts",
+    "render": "tsx render4.ts",
+    "render:4k": "tsx render4.ts --4k",
+    "render:plan": "tsx render4.ts --plan",
+    "market": "tsx market.ts"
   },
   "dependencies": {
     "@types/node": "^26.6.11",
