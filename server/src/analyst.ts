@@ -1,6 +1,7 @@
 import { z } from 'zod'
-import type { Direction } from './bus.js'
+import type { Direction, Trigger } from './bus.js'
 import { generateStructured } from './llm.js'
+import { heuristicTriggerMatch } from './triggers.js'
 
 // ---------------------------------------------------------------------------
 // 1. Market-signal detection on live captions
@@ -17,6 +18,7 @@ const SignalSchema = z.object({
     .string()
     .describe('the shortest verbatim phrase from the newest line that carries the news, <= 60 characters, complete words, no trailing fragment'),
   why: z.string().describe('<= 60 characters: why this moves risk assets'),
+  trigger_id: z.string().describe('id of the armed trigger whose condition the NEWEST line clearly satisfies, or "" if none'),
 })
 
 export interface Detected {
@@ -25,6 +27,7 @@ export interface Detected {
   headline: string
   quote: string
   why: string
+  triggerId: string | null
 }
 
 const SIGNAL_SYSTEM = `You watch a live transcript of a market-moving event (central-bank press conference, data release, earnings call, or a trader's voice note) for a crypto trader.
@@ -34,12 +37,16 @@ Decide whether the NEWEST line, read in context, contains a statement that would
 - hawkish = tighter policy / higher rates than expected (bearish risk). dovish = easier policy / liquidity (bullish risk).
 - risk_off / risk_on = growth, earnings or geopolitical news that hits or helps risk assets.
 - quote must be copied verbatim from the newest line. headline must be plain ASCII and fit a tiny monochrome display.
+- Armed triggers are conditions the trader wrote in advance. Set trigger_id only if the NEWEST line clearly satisfies
+  that condition in meaning (paraphrase is fine: "a December cut is not a foregone conclusion" satisfies
+  "the chair rules out a December cut"). If a trigger matches, also set is_signal=true.
 You label what was said; you never give financial advice.`
 
 export async function detectSignal(
   context: string[],
   newest: string,
   alreadyFlagged: string[],
+  armed: Trigger[] = [],
 ): Promise<Detected | null> {
   const out = await generateStructured({
     task: 'signal',
@@ -47,14 +54,22 @@ export async function detectSignal(
     user: [
       `Context (older lines):\n${context.slice(-6).join('\n') || '(none)'}`,
       `Already flagged: ${alreadyFlagged.join(' | ') || '(none)'}`,
+      `Armed triggers:\n${armed.map(t => `${t.id}: ${t.when}`).join('\n') || '(none)'}`,
       `NEWEST line:\n${newest}`,
     ].join('\n\n'),
     schema: SignalSchema,
     maxTokens: 1200,
   })
-  if (out === null) return heuristicSignal(newest) // every model failed or budget reached
-  if (!out.is_signal) return null
+  if (out === null) {
+    // Every model failed or the budget is spent: keyword rules.
+    const h = heuristicSignal(newest)
+    const t = heuristicTriggerMatch(newest, armed)
+    return h ? { ...h, triggerId: t?.id ?? null } : null
+  }
+  const triggerId = armed.some(t => t.id === out.trigger_id) ? out.trigger_id : null
+  if (!out.is_signal && !triggerId) return null
   return {
+    triggerId,
     direction: out.direction,
     strength: Math.min(3, Math.max(1, out.strength)) as 1 | 2 | 3,
     headline: ascii(out.headline).slice(0, 26),
@@ -73,7 +88,7 @@ const RULES: { re: RegExp; direction: Direction; strength: 1 | 2 | 3; headline: 
 ]
 
 /** Keyword fallback so the demo runs without an API key. */
-export function heuristicSignal(raw: string): Detected | null {
+export function heuristicSignal(raw: string): Omit<Detected, 'triggerId'> | null {
   const line = raw.replace(/^[A-Z@ .\w-]{1,24}:\s*/, '') // drop "CHAIR: " speaker prefix
   for (const r of RULES) {
     const m = line.match(r.re)
@@ -98,7 +113,9 @@ export function heuristicSignal(raw: string): Detected | null {
 // ---------------------------------------------------------------------------
 
 const CommandSchema = z.object({
-  intent: z.enum(['sell', 'buy', 'flatten', 'note', 'none']),
+  intent: z.enum(['sell', 'buy', 'flatten', 'note', 'arm', 'none']),
+  condition: z.string().describe('for intent=arm: the spoken condition, e.g. "they say inflation is re-accelerating"; else empty'),
+  arm_side: z.enum(['sell', 'buy']).describe('for intent=arm: what to do when the condition is said; else sell'),
   fraction_of_position: z.number().describe('0..1 for sell/buy relative to the open position; 0 if a quantity is given'),
   quantity: z.number().describe('explicit BTC quantity if spoken, else 0'),
   note_text: z.string().describe('for intent=note: the note, cleaned up; else empty'),
@@ -111,7 +128,9 @@ export async function parseCommand(transcript: string, positionQty: number): Pro
     system:
       'You turn a short spoken command from a trader wearing smart glasses into a structured action. ' +
       'Fractions: "half" = 0.5, "a quarter" = 0.25, "all" = 1. "Flatten" / "close it" = flatten. ' +
-      'Anything that is a thought or observation rather than an order is intent=note. If unclear, intent=none.',
+      'Conditional orders on what will be said ("if they say X, sell half", "when the chair mentions Y, buy a quarter") are ' +
+      'intent=arm with condition = X and the fraction. Anything that is a thought or observation rather than an order is ' +
+      'intent=note. If unclear, intent=none.',
     user: `Open position: ${positionQty} BTC long.\nSpoken: "${transcript}"`,
     schema: CommandSchema,
     maxTokens: 800,
@@ -124,11 +143,14 @@ export function heuristicCommand(t: string): Command {
   const frac = /\bhalf\b/.test(s) ? 0.5 : /quarter/.test(s) ? 0.25 : /\b(all|everything)\b/.test(s) ? 1 : 0
   const qtyMatch = s.match(/(\d+(\.\d+)?)\s*(btc|bitcoin)?/)
   const quantity = qtyMatch && !frac ? Number(qtyMatch[1]) : 0
-  if (/^note|remember|note that/.test(s)) return { intent: 'note', fraction_of_position: 0, quantity: 0, note_text: t.replace(/^note[:,]?\s*/i, '') }
-  if (/flatten|close (it|out|the position)/.test(s)) return { intent: 'flatten', fraction_of_position: 1, quantity: 0, note_text: '' }
-  if (/\b(sell|trim|hedge|reduce)\b/.test(s)) return { intent: 'sell', fraction_of_position: frac || (quantity ? 0 : 0.5), quantity, note_text: '' }
-  if (/\b(buy|add)\b/.test(s)) return { intent: 'buy', fraction_of_position: frac, quantity: quantity || (frac ? 0 : 0.01), note_text: '' }
-  return { intent: 'note', fraction_of_position: 0, quantity: 0, note_text: t }
+  const base = { condition: '', arm_side: 'sell' as 'sell' | 'buy', fraction_of_position: 0, quantity: 0, note_text: '' }
+  const arm = t.match(/^\s*(?:if|when)\s+(.+?),?\s+(sell|buy|hedge|trim|add)\b/i)
+  if (arm) return { ...base, intent: 'arm', condition: arm[1], arm_side: /buy|add/i.test(arm[2]) ? 'buy' : 'sell', fraction_of_position: frac || 0.5 }
+  if (/^note|remember|note that/.test(s)) return { ...base, intent: 'note', note_text: t.replace(/^note[:,]?\s*/i, '') }
+  if (/flatten|close (it|out|the position)/.test(s)) return { ...base, intent: 'flatten', fraction_of_position: 1 }
+  if (/\b(sell|trim|hedge|reduce)\b/.test(s)) return { ...base, intent: 'sell', fraction_of_position: frac || (quantity ? 0 : 0.5), quantity }
+  if (/\b(buy|add)\b/.test(s)) return { ...base, intent: 'buy', fraction_of_position: frac, quantity: quantity || (frac ? 0 : 0.01) }
+  return { ...base, intent: 'note', note_text: t }
 }
 
 // ---------------------------------------------------------------------------

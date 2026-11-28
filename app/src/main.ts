@@ -66,7 +66,7 @@ if (created !== 0) {
 // State
 // ---------------------------------------------------------------------------
 
-type Mode = 'home' | 'live' | 'signal' | 'sending' | 'filled' | 'voice' | 'thinking' | 'command' | 'ending' | 'recap'
+type Mode = 'home' | 'live' | 'signal' | 'sending' | 'filled' | 'voice' | 'thinking' | 'command' | 'armed' | 'ending' | 'recap'
 
 const params = new URLSearchParams(location.search)
 const st = {
@@ -87,7 +87,13 @@ const st = {
   toast: '',
   toastUntil: 0,
   returnAt: 0,
+  autoAt: null as number | null, // word trigger auto-execute deadline
+  armedView: null as { when: string; side: string; fraction: number } | null,
+  voiceReturn: 'live' as Mode,
+  lastGuard: '',
 }
+
+const TRIGGER_AUTO_SECONDS = 3
 
 const SIGNAL_SECONDS = 25
 const UNDO_SECONDS = 5
@@ -104,7 +110,14 @@ function frame(): Frame {
   const now = Date.now()
   let f: Frame
   if (!s || st.mode === 'home') f = screens.home(s, st.source, st.connected)
-  else if (st.mode === 'signal' && st.signal) f = screens.signal(s, st.signal, Math.max(0, Math.ceil((st.signalUntil - now) / 1000)))
+  else if (st.mode === 'signal' && st.signal)
+    f = screens.signal(
+      s,
+      st.signal,
+      Math.max(0, Math.ceil((st.signalUntil - now) / 1000)),
+      st.autoAt ? Math.max(0, Math.ceil((st.autoAt - now) / 1000)) : null,
+    )
+  else if (st.mode === 'armed' && st.armedView) f = screens.armedScreen(s, st.armedView.when, st.armedView.side, st.armedView.fraction)
   else if (st.mode === 'sending' && st.pending) f = screens.sending(s, st.pending)
   else if (st.mode === 'filled' && st.trade) f = screens.filled(s, st.trade, st.telegram, Math.max(0, Math.ceil((st.undoUntil - now) / 1000)))
   else if (st.mode === 'voice') f = screens.voice(s, 'recording', (now - st.voiceStart) / 1000)
@@ -148,7 +161,12 @@ function go(mode: Mode) {
 // Timers: countdowns, auto-return to the live view.
 setInterval(() => {
   const now = Date.now()
+  if (st.mode === 'signal' && st.autoAt && now >= st.autoAt && st.signal?.action) {
+    st.autoAt = null
+    void runAction(st.signal.action, st.signal)
+  }
   if (st.mode === 'signal' && now > st.signalUntil) go('live')
+  if (st.mode === 'armed' && now > st.returnAt) go(st.snap?.status === 'live' ? 'live' : 'home')
   if (st.mode === 'filled' && now > st.undoUntil + 1500) go('live')
   if (st.mode === 'command' && !st.pending && st.returnAt && now > st.returnAt) go('live')
   render()
@@ -171,7 +189,8 @@ function onServer(e: ServerEvent) {
       // Resync with the server: resume a live session after a reload or an
       // Android WebView suspend; drop back home if the session is gone.
       if (e.snapshot.status === 'live' && st.mode === 'home') st.mode = 'live'
-      if (e.snapshot.status === 'idle' && !['home', 'recap', 'ending'].includes(st.mode)) st.mode = 'home'
+      if (e.snapshot.status === 'idle' && !['home', 'recap', 'ending', 'armed', 'voice', 'thinking', 'command'].includes(st.mode))
+        st.mode = 'home'
       break
     case 'caption':
       if (st.snap) {
@@ -180,11 +199,22 @@ function onServer(e: ServerEvent) {
       break
     case 'signal':
       // A new signal interrupts the live view, never an order in flight.
-      if (['live', 'signal'].includes(st.mode)) {
+      if (['live', 'signal', 'command', 'armed'].includes(st.mode)) {
         st.signal = e.signal
         st.signalUntil = Date.now() + SIGNAL_SECONDS * 1000
+        // A fired word trigger executes on its own after a short, cancellable countdown.
+        st.autoAt = e.signal.trigger && e.signal.action ? Date.now() + TRIGGER_AUTO_SECONDS * 1000 : null
         go('signal')
       }
+      break
+    case 'armed':
+      st.armedView = { when: e.trigger.when, side: e.trigger.side, fraction: e.trigger.fraction }
+      st.returnAt = Date.now() + 3500
+      go('armed')
+      break
+    case 'guard':
+      st.lastGuard = e.text
+      toast(`GUARD ■ ${e.text}`, 4500)
       break
     case 'trade':
       st.trade = e.trade
@@ -196,6 +226,7 @@ function onServer(e: ServerEvent) {
       toast('■ note saved to session')
       break
     case 'command':
+      if (e.message.startsWith('ARMED')) break // the 'armed' event already shows it
       st.transcript = e.transcript
       st.pending = e.action
       st.message = e.message
@@ -249,7 +280,8 @@ async function runAction(a: SuggestedAction, fromSignal?: Signal) {
     else await api.order(a)
     // The 'trade' event moves us to the filled screen.
   } catch (err) {
-    toast(`order failed: ${(err as Error).message}`.slice(0, 60), 4000)
+    const msg = (err as Error).message
+    if (!msg.includes(st.lastGuard) || !st.lastGuard) toast(`order failed: ${msg}`.slice(0, 60), 4000)
     go('live')
   }
 }
@@ -280,7 +312,9 @@ function onAudio(pcm: Uint8Array) {
 }
 
 async function voiceStart() {
-  if (!['live', 'signal', 'filled', 'command'].includes(st.mode)) return
+  if (!['home', 'live', 'signal', 'filled', 'command', 'recap'].includes(st.mode)) return
+  st.voiceReturn = st.mode === 'home' || st.mode === 'recap' ? 'home' : 'live'
+  st.autoAt = null
   voiceBuf.clear()
   st.voiceStart = Date.now()
   go('voice')
@@ -293,7 +327,7 @@ async function voiceStop() {
   const pcm = voiceBuf.take()
   if (pcm.length < 32000 * 0.4) {
     toast('too short: hold and speak')
-    go('live')
+    go(st.voiceReturn)
     return
   }
   go('thinking')
@@ -301,12 +335,12 @@ async function voiceStop() {
     const r = await api.audio(pcm, 'command')
     if (!r.text) {
       toast('did not catch that')
-      go('live')
+      go(st.voiceReturn)
     }
     // Otherwise a 'command' event arrives and shows the confirm screen.
   } catch (err) {
     toast(`voice: ${(err as Error).message}`.slice(0, 60), 4000)
-    go('live')
+    go(st.voiceReturn)
   }
 }
 
@@ -358,7 +392,8 @@ bridge.onEvenHubEvent(event => {
 
   if (is(OsEventTypeList.SCROLL_TOP_EVENT) || is(OsEventTypeList.SCROLL_BOTTOM_EVENT)) {
     if (st.mode === 'signal') {
-      toast('skipped')
+      toast(st.autoAt ? 'trigger cancelled' : 'skipped')
+      st.autoAt = null
       go('live')
     } else if (st.mode === 'command') {
       st.pending = null
@@ -375,6 +410,7 @@ bridge.onEvenHubEvent(event => {
         void startSession()
         break
       case 'signal':
+        st.autoAt = null
         if (st.signal?.action) void runAction(st.signal.action, st.signal)
         else go('live')
         break

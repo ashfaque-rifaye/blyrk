@@ -19,6 +19,16 @@ export interface Signal {
   why: string
   priceAtSignal: number
   action: SuggestedAction | null
+  trigger?: { id: string; when: string; source: 'voice' | 'notion' | 'playbook' }
+}
+export interface Trigger {
+  id: string
+  when: string
+  side: 'BUY' | 'SELL'
+  fraction: number
+  source: 'voice' | 'notion' | 'playbook'
+  armedAt: number
+  firedAt?: number
 }
 export interface Trade {
   id: string
@@ -29,6 +39,8 @@ export interface Trade {
   orderId?: string
   reason: string
   at: number
+  signalId?: string
+  guard: string[]
 }
 export interface Snapshot {
   status: 'idle' | 'live' | 'ended'
@@ -42,6 +54,9 @@ export interface Snapshot {
   position: { qty: number; entry: number }
   pnl: number
   captions: { who: string; text: string; at: number }[]
+  tone: number
+  armed: Trigger[]
+  aiCostUsd: number
   integrations: Record<string, boolean>
 }
 
@@ -54,6 +69,8 @@ export type ServerEvent =
   | { type: 'command'; transcript: string; action: SuggestedAction | null; note: string | null; message: string }
   | { type: 'recap'; lines: string[]; notionUrl: string | null; telegram: boolean }
   | { type: 'toast'; text: string }
+  | { type: 'armed'; trigger: Trigger }
+  | { type: 'guard'; text: string }
 
 export function connect(onEvent: (e: ServerEvent) => void, onStatus: (up: boolean) => void) {
   let es: EventSource | null = null

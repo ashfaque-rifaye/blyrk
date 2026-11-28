@@ -1,5 +1,6 @@
 import express from 'express'
 import cors from 'cors'
+import { fileURLToPath } from 'node:url'
 import { config, has } from './config.js'
 import { subscribe } from './bus.js'
 import { session } from './session.js'
@@ -87,6 +88,23 @@ app.post(
     return session.handleAudio(req.body as Buffer, mode)
   }),
 )
+
+// Word triggers ("say-if orders"): arm by text, list, disarm.
+app.get('/api/triggers', (_req, res) => res.json({ ok: true, triggers: session.triggers }))
+app.post(
+  '/api/triggers',
+  wrap(async req => {
+    const when = String(req.body?.when ?? '').trim()
+    if (!when) throw new Error('when is required')
+    const fraction = Math.min(1, Math.max(0.05, Number(req.body?.fraction ?? 0.5)))
+    const side = req.body?.side === 'BUY' ? 'BUY' : 'SELL'
+    return { trigger: session.arm({ when, side, fraction, source: 'voice' }) }
+  }),
+)
+app.delete('/api/triggers/:id', wrap(async req => void session.disarm(String(req.params.id))))
+
+// The "TV" view for demos: the event as a viewer sees it, with optional browser speech.
+app.use('/broadcast', express.static(fileURLToPath(new URL('../public/broadcast', import.meta.url))))
 
 // Typed equivalents of the voice paths (testing / automation).
 app.post('/api/command/text', wrap(async req => void (await session.handleCommand(String(req.body?.text ?? '')))))

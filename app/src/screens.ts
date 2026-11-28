@@ -59,17 +59,34 @@ export function home(s: Snapshot | null, source: 'demo' | 'mic', connected: bool
     }
   }
   const src = source === 'demo' ? `${s.eventName} (replay)` : 'Microphone: what you hear'
+  const armed = s.armed.length ? `${s.armed.length} word trigger${s.armed.length > 1 ? 's' : ''} armed` : 'No word triggers armed'
   return {
     hdrL: 'BLYRK',
     hdrR: priceTag(s),
     body: [
       `LONG ${fmt.qty(s.position.qty)} ${base(s)}   entry ${fmt.price(s.position.entry)}`,
-      `P&L ${fmt.usd(s.pnl)}`,
+      `P&L ${fmt.usd(s.pnl)}   ·   ${armed}`,
       '',
       'Live captions that can trade.',
       `> Listen: ${src}`,
     ].join('\n'),
-    foot: 'tap  listen   ·   tap+hold  menu   ·   2x  exit',
+    foot: 'tap  listen   ·   hold  arm by voice   ·   2x  exit',
+  }
+}
+
+/** Hawk-Dove meter: H ───●──── D. tone -1 (hawkish) .. +1 (dovish). */
+export function toneBar(tone: number) {
+  const slots = 8
+  const pos = Math.round(((tone + 1) / 2) * slots)
+  return `H ${'─'.repeat(pos)}●${'─'.repeat(slots - pos)} D`
+}
+
+export function armedScreen(s: Snapshot, when: string, side: string, fraction: number): Frame {
+  return {
+    hdrL: '■ WORD TRIGGER ARMED',
+    hdrR: priceTag(s),
+    body: [...wrap(`IF "${when}"`).slice(0, 3), '', `THEN ${side} ${Math.round(fraction * 100)}% of position`, 'Fires the moment it is said.'].join('\n'),
+    foot: `${s.armed.length} armed   ·   watching live audio`,
   }
 }
 
@@ -87,10 +104,10 @@ export function live(s: Snapshot, connected: boolean, listening: string): Frame 
   while (visible.length && !visible[0]) visible.shift()
   const body = visible.length ? visible.join('\n') : listening || 'Listening...'
   return {
-    hdrL: `${connected ? '●' : '○'} ${s.replay ? 'REPLAY' : 'LIVE'}  ${s.eventName}  ${fmt.clock(s.clock)}`,
+    hdrL: `${connected ? '●' : '○'} ${s.replay ? 'REPLAY' : 'LIVE'} ${fmt.clock(s.clock)}  ${toneBar(s.tone)}`,
     hdrR: priceTag(s),
     body,
-    foot: `${posLine(s)}   ·   hold  speak   ·   2x  end`,
+    foot: `${posLine(s)}   ·   ${s.armed.length} armed   ·   hold  speak`,
   }
 }
 
@@ -101,11 +118,25 @@ const DIR_LABEL: Record<Signal['direction'], string> = {
   risk_on: '▲ RISK-ON',
 }
 
-export function signal(s: Snapshot, sig: Signal, secondsLeft: number): Frame {
+export function signal(s: Snapshot, sig: Signal, secondsLeft: number, autoLeft: number | null): Frame {
   const move = sig.priceAtSignal ? ((s.price - sig.priceAtSignal) / sig.priceAtSignal) * 100 : 0
   const impact = (s.price - sig.priceAtSignal) * s.position.qty
   const strength = '■'.repeat(sig.strength) + '□'.repeat(3 - sig.strength)
   const a = sig.action
+  if (sig.trigger && a) {
+    // A word trigger the wearer armed earlier just matched: auto-execute unless cancelled.
+    return {
+      hdrL: `■ TRIGGER FIRED  ${fmt.clock(sig.at)}`,
+      hdrR: priceTag(s),
+      body: [
+        ...wrap(`IF ${sig.trigger.when}`).slice(0, 1),
+        ...wrap(`HEARD "${sig.quote}"`).slice(0, 2),
+        `${base(s)} ${fmt.pct(move)} since quote · your long ${fmt.usd(impact)}`,
+        autoLeft !== null ? `> AUTO ${a.side} ${fmt.qty(a.qty)} ${base(s)} in ${autoLeft}s` : `> ${a.side} ${fmt.qty(a.qty)} ${base(s)}`,
+      ].join('\n'),
+      foot: autoLeft !== null ? 'swipe  cancel   ·   tap  now' : `tap  ${a.side.toLowerCase()}   ·   swipe  skip`,
+    }
+  }
   return {
     hdrL: `${DIR_LABEL[sig.direction]}  ${strength}  ${fmt.clock(sig.at)}`,
     hdrR: priceTag(s),
@@ -136,8 +167,8 @@ export function filled(s: Snapshot, t: Trade, telegram: boolean, undoLeft: numbe
     body: [
       `${t.side === 'SELL' ? 'SOLD' : 'BOUGHT'} ${fmt.qty(t.qty)} ${base(s)} @ ${fmt.price(t.price)}`,
       t.venue === 'binance-testnet' ? `Binance testnet  #${t.orderId}` : 'Paper fill (no testnet keys)',
+      `Reflex Guard ${t.guard.map(g => `■ ${g}`).join(' ')}`,
       telegram ? 'Trade card posted to Telegram' : 'Telegram: not connected',
-      '',
       posLine(s),
     ].join('\n'),
     foot: undoLeft > 0 ? `tap  undo   ·   ${undoLeft}s` : 'back to live...',
@@ -150,7 +181,7 @@ export function voice(s: Snapshot, phase: 'recording' | 'thinking', seconds: num
     hdrR: priceTag(s),
     body:
       phase === 'recording'
-        ? `Listening ${'●'.repeat(Math.min(8, Math.floor(seconds) + 1))}\n\nSay an order or a note:\n"sell a quarter"  ·  "flatten"\n"note: chair sounded unsure"`
+        ? `Listening ${'●'.repeat(Math.min(8, Math.floor(seconds) + 1))}\n\n"if they mention recession, sell a quarter"\n"sell half"  ·  "flatten"\n"note: chair sounded unsure"`
         : 'Understanding...',
     foot: phase === 'recording' ? 'release  send' : '',
   }
@@ -170,12 +201,12 @@ export function ending(): Frame {
 }
 
 export function recap(lines: string[], notion: boolean, telegram: boolean): Frame {
-  const [stats1, stats2, ...bullets] = lines
+  const [stats1, stats2, stats3, ...bullets] = lines
   const body = [
     stats1 ?? '',
     stats2 ?? '',
-    '',
-    ...bullets.slice(0, 2).flatMap(b => wrap(`- ${b}`).slice(0, 1)),
+    stats3 ?? '',
+    ...wrap(`- ${bullets[0] ?? ''}`).slice(0, 2),
     `Notion ${notion ? '■ saved' : '□ off'}   Telegram ${telegram ? '■ sent' : '□ off'}`,
   ]
   return { hdrL: '■ SESSION SAVED', hdrR: '', body: body.join('\n'), foot: 'tap  new session   ·   2x  exit' }

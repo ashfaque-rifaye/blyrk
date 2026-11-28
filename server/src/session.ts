@@ -1,23 +1,29 @@
 import { randomUUID } from 'node:crypto'
-import { emit, type Signal, type Snapshot, type SuggestedAction, type Trade } from './bus.js'
+import { emit, type Signal, type Snapshot, type SuggestedAction, type Trade, type Trigger } from './bus.js'
 import { config, has } from './config.js'
-import { DEMO_DURATION, DEMO_EVENT_NAME, DEMO_SCRIPT } from './demo.js'
+import { DEMO_EVENT_NAME, DEMO_SCRIPT } from './demo.js'
 import { ticker, marketOrder } from './binance.js'
 import { detectSignal, parseCommand, recap, ascii } from './analyst.js'
 import { transcribe, pcmToWav, pcmLevel, isNoise } from './stt.js'
 import { sendCard, startPolling, tg } from './telegram.js'
 import { createSessionPage, nb } from './notion.js'
+import { loadPlaybook } from './triggers.js'
+import { totalCost } from './usage.js'
 
 const shortId = () => randomUUID().slice(0, 8)
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5
 const usd = (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`
 const px = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
+const bearish = (d: Signal['direction']) => d === 'hawkish' || d === 'risk_off'
 
 interface Caption {
   who: string
   text: string
   at: number
 }
+
+export class GuardError extends Error {}
 
 class Session {
   status: Snapshot['status'] = 'idle'
@@ -31,10 +37,13 @@ class Session {
   position = { qty: config.startPositionQty, entry: config.startEntryPrice }
   startQty = config.startPositionQty
   realized = 0
+  entry0 = 0 // entry price of the starting position, for "vs. holding"
+  tone = 0
   captions: Caption[] = []
   signals: Signal[] = []
   trades: Trade[] = []
   notes: Caption[] = []
+  triggers: Trigger[] = []
 
   private timers: NodeJS.Timeout[] = []
   private scriptIdx = 0
@@ -51,6 +60,9 @@ class Session {
   get pnl() {
     return this.realized + (this.price - this.position.entry) * this.position.qty
   }
+  get armed() {
+    return this.triggers.filter(t => !t.firedAt)
+  }
 
   snapshot(): Snapshot {
     return {
@@ -66,6 +78,9 @@ class Session {
       position: { ...this.position },
       pnl: this.pnl,
       captions: this.captions.slice(-4),
+      tone: this.tone,
+      armed: this.armed,
+      aiCostUsd: totalCost(),
       integrations: {
         claude: has.claude(),
         geminiStudio: has.geminiStudio(),
@@ -104,6 +119,7 @@ class Session {
       basePrice: 0,
       replayPct: 0,
       realized: 0,
+      tone: 0,
       captions: [],
       signals: [],
       trades: [],
@@ -112,11 +128,16 @@ class Session {
       position: { qty: config.startPositionQty, entry: config.startEntryPrice },
       startQty: config.startPositionQty,
     })
+    // Word triggers from the Notion playbook (or the built-in playbook) arm at session start.
+    // Triggers armed by voice before the session (status idle) are kept.
+    const carried = this.triggers.filter(t => !t.firedAt && t.source === 'voice')
+    this.triggers = [...(await loadPlaybook()), ...carried]
     await this.refreshPrice()
     this.position.entry ||= this.price
     // In a replay we anchor the entry slightly below the live price so the
     // position starts modestly green, like a trader who is already in.
     if (this.replay && !config.startEntryPrice) this.position.entry = round5(this.basePrice * 0.996)
+    this.entry0 = this.position.entry
 
     this.timers.push(setInterval(() => this.tick(), 1000))
     if (!this.replay) this.timers.push(setInterval(() => void this.refreshPrice(), 2000))
@@ -155,6 +176,7 @@ class Session {
     emit({ type: 'snapshot', snapshot: this.snapshot() })
   }
 
+  /** Replay: the session stays open after the script ends until the wearer ends it. */
   private playScript() {
     const t = this.clock
     while (this.scriptIdx < DEMO_SCRIPT.length && DEMO_SCRIPT[this.scriptIdx].at <= t) {
@@ -162,13 +184,10 @@ class Session {
       if (line.pct !== undefined) this.replayPct = line.pct
       this.addCaption(line.who, line.text)
     }
-    // After DEMO_DURATION the replay is done; the session stays open (prices keep
-    // ticking) until the wearer ends it with a double-tap.
-    void DEMO_DURATION
   }
 
   // -------------------------------------------------------------------------
-  // Captions → signals
+  // Captions → signals (+ word triggers, tone)
   // -------------------------------------------------------------------------
 
   addCaption(who: string, raw: string) {
@@ -193,18 +212,33 @@ class Session {
     try {
       const context = this.captions.slice(0, -1).map(x => `${x.who}: ${x.text}`)
       const flagged = this.signals.map(s => `${s.direction}: ${s.headline}`)
-      const d = await detectSignal(context, `${c.who}: ${c.text}`, flagged)
-      if (d && this.status === 'live' && !this.isDuplicate(d.direction)) {
-        const signal: Signal = {
-          id: shortId(),
-          at: c.at,
-          ...d,
-          priceAtSignal: this.price,
-          action: this.suggest(d.direction, d.strength),
-        }
-        this.signals.push(signal)
-        emit({ type: 'signal', signal })
+      const d = await detectSignal(context, `${c.who}: ${c.text}`, flagged, this.armed)
+      if (!d || this.status !== 'live') return
+      const trig = d.triggerId ? this.armed.find(t => t.id === d.triggerId) : undefined
+      if (!trig && this.isDuplicate(d.direction)) return
+
+      let action: SuggestedAction | null
+      if (trig) {
+        trig.firedAt = c.at
+        action = this.triggerAction(trig)
+      } else action = this.suggest(d.direction, d.strength)
+
+      const signal: Signal = {
+        id: shortId(),
+        at: c.at,
+        direction: d.direction,
+        strength: d.strength,
+        headline: d.headline,
+        quote: d.quote,
+        why: d.why,
+        priceAtSignal: this.price,
+        action,
+        trigger: trig ? { id: trig.id, when: trig.when, source: trig.source } : undefined,
       }
+      this.signals.push(signal)
+      // Hawk-Dove meter: each signal pushes the needle by its strength.
+      this.tone = clamp(this.tone + (bearish(d.direction) ? -1 : 1) * 0.2 * d.strength, -1, 1)
+      emit({ type: 'signal', signal })
     } finally {
       this.analyzing = false
       const next = this.pendingLine
@@ -224,26 +258,73 @@ class Session {
    * (if anything) to offer. Sizes are fractions of the position, never leverage.
    */
   suggest(direction: Signal['direction'], strength: number): SuggestedAction | null {
-    const bearish = direction === 'hawkish' || direction === 'risk_off'
     const qty = this.position.qty
-    if (bearish && qty > 0) {
+    if (bearish(direction) && qty > 0) {
       const frac = strength >= 3 ? 0.5 : 0.25
       return { side: 'SELL', qty: round5(qty * frac), label: `Hedge ${frac * 100}%` }
     }
-    if (!bearish && strength >= 2 && qty < this.startQty) {
+    if (!bearish(direction) && strength >= 2 && qty < this.startQty) {
       const add = round5(this.startQty - qty)
       return { side: 'BUY', qty: add, label: `Re-add ${add}` }
     }
     return null
   }
 
+  private triggerAction(t: Trigger): SuggestedAction | null {
+    const qty = round5(t.side === 'SELL' ? this.position.qty * t.fraction : this.startQty * t.fraction)
+    if (qty <= 0) return null
+    return { side: t.side, qty, label: `${t.side === 'SELL' ? 'Sell' : 'Buy'} ${Math.round(t.fraction * 100)}%` }
+  }
+
+  arm(t: Omit<Trigger, 'id' | 'armedAt'>) {
+    const trigger: Trigger = { ...t, id: randomUUID().slice(0, 6), armedAt: Math.round(this.clock) }
+    this.triggers.push(trigger)
+    emit({ type: 'armed', trigger })
+    emit({ type: 'snapshot', snapshot: this.snapshot() })
+    return trigger
+  }
+
+  disarm(id: string) {
+    this.triggers = this.triggers.filter(t => t.id !== id)
+    emit({ type: 'snapshot', snapshot: this.snapshot() })
+  }
+
   // -------------------------------------------------------------------------
-  // Execution
+  // Reflex Guard + execution
   // -------------------------------------------------------------------------
 
-  async execute(side: 'BUY' | 'SELL', qty: number, reason: string, quote?: string): Promise<Trade> {
+  /** Pre-trade checks. Throws GuardError (shown on the lens) if any fails. */
+  private guard(side: 'BUY' | 'SELL', qty: number, signal?: Signal): string[] {
+    const fail = (msg: string) => {
+      emit({ type: 'guard', text: msg })
+      throw new GuardError(msg)
+    }
+    const passed: string[] = []
+    if (qty > config.guardMaxOrderQty) fail(`size ${qty} > max ${config.guardMaxOrderQty}`)
+    passed.push('size')
+    const recent = this.trades.filter(t => this.clock - t.at < 60 && !t.reason.startsWith('Undo')).length
+    if (recent >= config.guardMaxTradesPerMin) fail(`${recent} trades in 60s, cool down`)
+    passed.push('pace')
+    if (signal?.priceAtSignal) {
+      const drift = (Math.abs(this.price - signal.priceAtSignal) / signal.priceAtSignal) * 100
+      if (drift > config.guardMaxDriftPct) fail(`price moved ${drift.toFixed(2)}% since quote`)
+    }
+    passed.push('drift')
+    if (side === 'BUY' && this.pnl < -config.guardMaxSessionLossUsd) fail(`session loss limit, no adding`)
+    passed.push('loss')
+    return passed
+  }
+
+  async execute(
+    side: 'BUY' | 'SELL',
+    qty: number,
+    reason: string,
+    opts: { quote?: string; signal?: Signal; skipGuard?: boolean } = {},
+  ): Promise<Trade> {
     qty = round5(Math.min(qty, side === 'SELL' ? this.position.qty : qty))
     if (qty <= 0) throw new Error('Nothing to trade')
+    const guard = opts.skipGuard ? ['undo'] : this.guard(side, qty, opts.signal)
+
     let venue: Trade['venue'] = 'paper'
     let orderId: string | undefined
     let price = this.price
@@ -260,16 +341,30 @@ class Session {
       }
     }
     this.applyFill(side, qty, price)
-    const trade: Trade = { id: shortId(), side, qty, price, venue, orderId, reason, at: Math.round(this.clock) }
+    const trade: Trade = {
+      id: shortId(),
+      side,
+      qty,
+      price,
+      venue,
+      orderId,
+      reason,
+      at: Math.round(this.clock),
+      signalId: opts.signal?.id,
+      guard,
+    }
     this.trades.push(trade)
 
+    const trig = opts.signal?.trigger
     const telegram = await sendCard(
       [
         `<b>${side === 'SELL' ? '🔻' : '🟢'} ${side} ${qty} ${config.symbol.replace('USDT', '')}</b> @ ${px(price)}`,
-        quote ? `🎙 <i>"${tg.esc(quote)}"</i>` : '',
+        opts.quote ? `🎙 <i>"${tg.esc(opts.quote)}"</i>` : '',
+        trig ? `⚡ Word trigger: <i>if ${tg.esc(trig.when)}</i>` : '',
         `${tg.esc(this.eventName)} · ${fmtClock(trade.at)} · ${tg.esc(reason)}`,
         `Position ${this.position.qty} · P&amp;L ${usd(this.pnl)}`,
         venue === 'binance-testnet' ? `Binance testnet · order ${orderId}` : 'Paper fill',
+        `🛡 Reflex Guard: ${guard.join(' · ')}`,
         '— sent from Even G2 via Blyrk',
       ]
         .filter(Boolean)
@@ -294,14 +389,16 @@ class Session {
   async executeSignal(id: string) {
     const s = this.signals.find(x => x.id === id)
     if (!s?.action) throw new Error('No action for this signal')
-    return this.execute(s.action.side, s.action.qty, `${s.action.label}: ${s.headline}`, s.quote)
+    if (this.trades.some(t => t.signalId === id)) throw new Error('Already executed')
+    const label = s.trigger ? `Trigger ${s.action.label}` : s.action.label
+    return this.execute(s.action.side, s.action.qty, `${label}: ${s.headline}`, { quote: s.quote, signal: s })
   }
 
   async undo(id: string) {
     const t = this.trades.find(x => x.id === id)
     if (!t || t.undone) throw new Error('Trade not found')
     t.undone = true
-    return this.execute(t.side === 'SELL' ? 'BUY' : 'SELL', t.qty, `Undo ${t.side.toLowerCase()}`)
+    return this.execute(t.side === 'SELL' ? 'BUY' : 'SELL', t.qty, `Undo ${t.side.toLowerCase()}`, { skipGuard: true })
   }
 
   // -------------------------------------------------------------------------
@@ -309,7 +406,7 @@ class Session {
   // -------------------------------------------------------------------------
 
   async handleAudio(pcm: Buffer, mode: 'listen' | 'command' | 'note') {
-    if (pcmLevel(pcm) < 0.004) return { text: '', skipped: 'silence' }
+    if (pcmLevel(pcm) < 0.004) return { text: '', skipped: 'silence' } // no model call, no cost
     const text = await transcribe(pcmToWav(pcm), 'chunk.wav', 'audio/wav', mode === 'listen' ? this.sttPrompt() : undefined)
     if (isNoise(text)) return { text: '', skipped: 'noise' }
     if (mode === 'listen') this.addCaption('LIVE', text)
@@ -339,6 +436,12 @@ class Session {
     let message = ''
     const q = this.position.qty
     switch (cmd.intent) {
+      case 'arm': {
+        const fraction = clamp(cmd.fraction_of_position || 0.5, 0.05, 1)
+        const t = this.arm({ when: ascii(cmd.condition || transcript), side: cmd.arm_side === 'buy' ? 'BUY' : 'SELL', fraction, source: 'voice' })
+        message = `ARMED: if ${t.when} -> ${t.side} ${Math.round(fraction * 100)}%`
+        break
+      }
       case 'flatten':
         action = q > 0 ? { side: 'SELL', qty: q, label: 'Flatten' } : null
         message = q > 0 ? `Sell all ${q}?` : 'Already flat'
@@ -367,6 +470,47 @@ class Session {
   }
 
   // -------------------------------------------------------------------------
+  // Blyrk Alpha: what acting on signals earned vs. the ones you skipped
+  // -------------------------------------------------------------------------
+
+  /**
+   * vsHold: session P&L minus the P&L of simply holding the starting position.
+   * followAll: what following every suggested action at the quote price would have made vs. holding.
+   */
+  alpha() {
+    const end = this.price
+    const passive = this.startQty * (end - this.entry0)
+    let qty = this.startQty
+    let cash = 0
+    for (const s of this.signals) {
+      if (!s.action) continue
+      const q = s.action.side === 'SELL' ? Math.min(s.action.qty, qty) : s.action.qty
+      cash += (s.action.side === 'SELL' ? q : -q) * s.priceAtSignal
+      qty += s.action.side === 'SELL' ? -q : q
+    }
+    const followAll = cash + qty * end - this.startQty * this.entry0 - passive
+    return { ...this.signalEdges(), vsHold: this.pnl - passive, followAll }
+  }
+
+  private signalEdges() {
+    const end = this.price
+    const rows = this.signals
+      .filter(s => s.action)
+      .map(s => {
+        const a = s.action!
+        const trade = this.trades.find(t => t.signalId === s.id && !t.undone)
+        const entry = trade ? trade.price : s.priceAtSignal
+        const qty = trade ? trade.qty : a.qty
+        // A SELL helps if price fell afterwards; a BUY helps if it rose.
+        const edge = (a.side === 'SELL' ? entry - end : end - entry) * qty
+        return { signal: s, acted: !!trade, edge }
+      })
+    const acted = rows.filter(r => r.acted).reduce((s, r) => s + r.edge, 0)
+    const ghost = rows.filter(r => !r.acted).reduce((s, r) => s + r.edge, 0)
+    return { rows, acted, ghost }
+  }
+
+  // -------------------------------------------------------------------------
   // End of session → recap, Notion, Telegram
   // -------------------------------------------------------------------------
 
@@ -377,17 +521,21 @@ class Session {
     emit({ type: 'snapshot', snapshot: this.snapshot() })
 
     const executed = this.trades.filter(t => !t.reason.startsWith('Undo'))
+    const al = this.alpha()
+    const fired = this.triggers.filter(t => t.firedAt !== undefined)
     const statLines = [
-      `${plural(this.signals.length, 'signal')} · ${plural(executed.length, 'trade')}`,
-      `P&L ${usd(this.pnl)} · pos ${this.position.qty}`,
+      `${plural(this.signals.length, 'signal')} · ${plural(executed.length, 'trade')} · ${plural(fired.length, 'trigger')} fired`,
+      `P&L ${usd(this.pnl)} · vs hold ${usd(al.vsHold)}`,
+      `if every signal followed: ${usd(al.followAll)} vs hold`,
     ]
     const timeline = [
       `Event: ${this.eventName}. Symbol ${config.symbol}. Start position ${this.startQty} BTC long.`,
+      ...this.triggers.map(t => `ARMED (${t.source}): if ${t.when} -> ${t.side} ${t.fraction * 100}%${t.firedAt !== undefined ? ` [fired ${fmtClock(t.firedAt)}]` : ''}`),
       ...this.captions.map(c => `[${fmtClock(c.at)}] ${c.who}: ${c.text}`),
       ...this.signals.map(s => `[${fmtClock(s.at)}] SIGNAL ${s.direction} (${s.strength}): ${s.headline} — "${s.quote}"`),
       ...this.trades.map(t => `[${fmtClock(t.at)}] TRADE ${t.side} ${t.qty} @ ${px(t.price)} (${t.reason})`),
       ...this.notes.map(n => `[${fmtClock(n.at)}] NOTE: ${n.text}`),
-      `Final P&L ${usd(this.pnl)}, position ${this.position.qty}.`,
+      `Final P&L ${usd(this.pnl)}, position ${this.position.qty}. Versus simply holding: ${usd(al.vsHold)}. Following every signal would have been ${usd(al.followAll)} vs holding.`,
     ].join('\n')
 
     const bullets = (await recap(timeline)) ?? [
@@ -400,10 +548,24 @@ class Session {
       nb.callout(`${statLines.join(' · ')} · ${this.replay ? 'Replay' : 'Live'} session`, '📈'),
       nb.h2('Recap'),
       ...bullets.map(nb.bullet),
+      nb.h2('Blyrk Alpha'),
+      nb.p(
+        `Your trades vs. simply holding: ${usd(al.vsHold)}. Following every signal: ${usd(al.followAll)} vs. holding. ` +
+          `Per signal (marked at ${px(this.price)}): acted ${usd(al.acted)}, ghost trades ${usd(al.ghost)}.`,
+      ),
+      ...al.rows.map(r =>
+        nb.bullet(`${fmtClock(r.signal.at)} · ${r.signal.headline} · ${r.signal.action!.label} · ${r.acted ? 'acted' : 'ghost'} · ${usd(r.edge)}`),
+      ),
+      nb.h2('Word triggers'),
+      ...(this.triggers.length
+        ? this.triggers.map(t =>
+            nb.bullet(`${t.source} · if ${t.when} → ${t.side} ${t.fraction * 100}% · ${t.firedAt !== undefined ? `fired ${fmtClock(t.firedAt)}` : 'not fired'}`),
+          )
+        : [nb.p('None armed.')]),
       nb.h2('Signals'),
       ...(this.signals.length
         ? this.signals.flatMap(s => [
-            nb.p(`${fmtClock(s.at)} · ${s.direction.toUpperCase()} ${'▲'.repeat(s.strength)} · ${s.headline}`),
+            nb.p(`${fmtClock(s.at)} · ${s.direction.toUpperCase()} ${'▲'.repeat(s.strength)} · ${s.headline}${s.trigger ? ' · ⚡ trigger' : ''}`),
             nb.quote(s.quote),
           ])
         : [nb.p('No market-moving statements flagged.')]),
@@ -411,7 +573,7 @@ class Session {
       ...(this.trades.length
         ? this.trades.map(t =>
             nb.bullet(
-              `${fmtClock(t.at)} · ${t.side} ${t.qty} @ ${px(t.price)} · ${t.reason} · ${t.venue === 'binance-testnet' ? `Binance testnet #${t.orderId}` : 'paper'}`,
+              `${fmtClock(t.at)} · ${t.side} ${t.qty} @ ${px(t.price)} · ${t.reason} · ${t.venue === 'binance-testnet' ? `Binance testnet #${t.orderId}` : 'paper'} · guard ${t.guard.join('/')}`,
             ),
           )
         : [nb.p('No trades.')]),

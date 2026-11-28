@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "usage": "tsx src/usage-report.ts",
     "usage:google": "tsx src/google-usage.ts",
-    "selftest": "tsx src/selftest.ts"
+    "selftest": "tsx src/selftest.ts",
+    "demo": "tsx src/director.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

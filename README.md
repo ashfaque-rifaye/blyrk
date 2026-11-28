@@ -14,6 +14,18 @@ Markets move in seconds on *words*: "not appropriate to cut", "guidance raised",
 
 Smart glasses already do live captions (Meta Ray-Ban Display). Nobody has connected captions to *your positions* and *your exchange*.
 
+## What makes Blyrk different
+
+- **Word triggers ("say-if orders").** *Limit orders fire on price. Blyrk fires on words.* Arm "If they say the labor market is weakening, sell a quarter" by voice, or keep your rules in a Notion playbook. Claude matches **meaning**, not keywords: "a December cut is not a foregone conclusion" fires "if the chair rules out a December cut". The order auto-executes after a 3-second, swipe-to-cancel countdown.
+- **Position-aware signal cards.** The exact quote, a headline, and the live move since the quote in dollars on *your* position.
+- **Hawk–Dove meter.** A tone needle in the lens header that moves with every statement.
+- **Reflex Guard.** Pre-trade checks (size, pace, stale-quote drift, session loss limit) that block impulsive taps.
+- **Blyrk Alpha.** The recap scores your session against simply holding, and against following every signal.
+- **Telegram both ways, Notion both ways.** Trade cards out, voice notes in; playbook in, session journal out.
+- **Metered, multi-model AI.** Claude Haiku → Gemini (Vertex AI, AI Studio) → rules, with per-call cost, a hard budget and endpoint health checks. A full session costs about $0.002.
+
+Full feature list and the 3-minute demo script: [docs/DEMO.md](docs/DEMO.md).
+
 ## How it works
 
 ```
@@ -38,6 +50,7 @@ Smart glasses already do live captions (Meta Ray-Ban Display). Nobody has connec
 | **Home** | Position, P&L, "ready" | tap = start listening · hold = voice note |
 | **Live** | Rolling captions, event clock, live price | hold = voice command · double-tap = end |
 | **Signal** | ▼ HAWKISH · the exact quote · BTC move · *your* P&L impact · "Hedge 50%?" | tap = execute · swipe = skip |
+| **Trigger fired** | IF *your condition* · HEARD *the quote* · AUTO SELL in 3s | swipe = cancel · tap = now |
 | **Done** | Fill price, "posted to Telegram" | tap = undo (5 s) |
 | **Recap** | Signals, trades, P&L · saved to Notion | double-tap = exit |
 

@@ -58,6 +58,15 @@ export const config = {
   // Notion internal integration; sessions are written as child pages of NOTION_PARENT_PAGE_ID.
   notionToken: env('NOTION_TOKEN'),
   notionParentPageId: env('NOTION_PARENT_PAGE_ID'),
+  // Optional page whose lines are word triggers: "If <something is said>, sell 50%".
+  notionPlaybookPageId: env('NOTION_PLAYBOOK_PAGE_ID'),
+
+  // Reflex Guard: pre-trade checks.
+  guardMaxOrderQty: num('GUARD_MAX_ORDER_QTY', 0.05),
+  guardMaxTradesPerMin: num('GUARD_MAX_TRADES_PER_MIN', 3),
+  guardMaxDriftPct: num('GUARD_MAX_DRIFT_PCT', 0.8),
+  guardMaxSessionLossUsd: num('GUARD_MAX_SESSION_LOSS_USD', 100),
+  triggerAutoSeconds: num('TRIGGER_AUTO_SECONDS', 3),
 }
 
 export const has = {

@@ -13,6 +13,18 @@ export interface Signal {
   why: string
   priceAtSignal: number // the glasses show the live move since the quote
   action: SuggestedAction | null
+  trigger?: { id: string; when: string; source: Trigger['source'] } // set when a word trigger fired
+}
+
+/** "Say-if" order: fires when the condition is *said*, not when a price is hit. */
+export interface Trigger {
+  id: string
+  when: string // natural-language condition, e.g. "they rule out a December cut"
+  side: 'BUY' | 'SELL'
+  fraction: number // of the open position (SELL) or of the starting size (BUY)
+  source: 'voice' | 'notion' | 'playbook'
+  armedAt: number
+  firedAt?: number
 }
 
 export interface SuggestedAction {
@@ -31,6 +43,8 @@ export interface Trade {
   reason: string
   at: number
   undone?: boolean
+  signalId?: string
+  guard: string[] // Reflex Guard checks that passed
 }
 
 export interface Snapshot {
@@ -45,6 +59,9 @@ export interface Snapshot {
   position: { qty: number; entry: number }
   pnl: number
   captions: { who: string; text: string; at: number }[]
+  tone: number // -1 (hawkish) .. +1 (dovish), the Hawk-Dove meter
+  armed: Trigger[]
+  aiCostUsd: number // total tracked model spend
   integrations: Record<string, boolean>
 }
 
@@ -57,6 +74,8 @@ export type BusEvent =
   | { type: 'command'; transcript: string; action: SuggestedAction | null; note: string | null; message: string }
   | { type: 'recap'; lines: string[]; notionUrl: string | null; telegram: boolean }
   | { type: 'toast'; text: string }
+  | { type: 'armed'; trigger: Trigger }
+  | { type: 'guard'; text: string }
 
 const clients = new Set<Response>()
 

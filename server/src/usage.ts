@@ -186,3 +186,8 @@ export function assertModelAllowed(model: string) {
   }
   if (!PRICES[model]) throw new Error(`Model ${model} has no price entry; add it to PRICES before use`)
 }
+
+/** Total tracked AI spend in USD (cheap; used in every snapshot). */
+export function totalCost() {
+  return state.totalCostUsd
+}

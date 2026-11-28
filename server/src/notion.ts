@@ -17,7 +17,7 @@ export const nb = {
   divider: (): Block => ({ object: 'block', type: 'divider', divider: {} }),
 }
 
-async function notion(path: string, method: string, body: unknown) {
+async function notion(path: string, method: string, body?: unknown) {
   const r = await fetch(`https://api.notion.com/v1/${path}`, {
     method,
     headers: {
@@ -25,7 +25,7 @@ async function notion(path: string, method: string, body: unknown) {
       'Notion-Version': NOTION_VERSION,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15000),
   })
   const j: any = await r.json()
@@ -51,6 +51,27 @@ export async function createSessionPage(title: string, blocks: Block[]): Promise
     return page.url as string
   } catch (err) {
     console.warn('[notion] create page failed:', (err as Error).message)
+    return null
+  }
+}
+
+/**
+ * Lines of the trader's Notion playbook page (NOTION_PLAYBOOK_PAGE_ID), e.g.
+ * "If the chair rules out a December cut, sell 50%". null if not configured.
+ */
+export async function readPlaybookLines(): Promise<string[] | null> {
+  if (!config.notionToken || !config.notionPlaybookPageId) return null
+  try {
+    const j = await notion(`blocks/${config.notionPlaybookPageId}/children?page_size=100`, 'GET')
+    const lines: string[] = []
+    for (const b of j.results ?? []) {
+      const rich = b[b.type]?.rich_text as { plain_text: string }[] | undefined
+      const t = rich?.map(r => r.plain_text).join('').trim()
+      if (t) lines.push(t)
+    }
+    return lines
+  } catch (err) {
+    console.warn('[notion] read playbook failed:', (err as Error).message)
     return null
   }
 }
