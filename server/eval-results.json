@@ -1,0 +1,180 @@
+{
+  "model": "claude-haiku-5-5",
+  "signalAccuracy": "22/24",
+  "triggerAccuracy": "10/10",
+  "medianLatencyMs": 1442,
+  "p90LatencyMs": 1971,
+  "costUsd": 0.005705,
+  "rows": [
+    {
+      "line": "CHAIR: We are prepared to raise rates further if inflation proves persistent.",
+      "want": "hawkish",
+      "got": "hawkish"
+    },
+    {
+      "line": "CHAIR: The Committee does not expect it will be appropriate to reduce rates in the near term.",
+      "want": "hawkish",
+      "got": "hawkish"
+    },
+    {
+      "line": "CHAIR: Inflation risks remain tilted to the upside.",
+      "want": "hawkish",
+      "got": "hawkish"
+    },
+    {
+      "line": "ECONOMIST: Wages came in at six tenths, well above every estimate.",
+      "want": "hawkish",
+      "got": "hawkish"
+    },
+    {
+      "line": "CHAIR: Some participants saw a case for another increase.",
+      "want": "hawkish",
+      "got": "hawkish"
+    },
+    {
+      "line": "ECONOMIST: Core prices rose faster than any forecast on the street.",
+      "want": "hawkish",
+      "got": "hawkish"
+    },
+    {
+      "line": "CHAIR: We will begin reducing the pace of balance sheet runoff next month.",
+      "want": "dovish",
+      "got": "dovish"
+    },
+    {
+      "line": "CHAIR: A rate cut could be appropriate as soon as the next meeting.",
+      "want": "dovish",
+      "got": "dovish"
+    },
+    {
+      "line": "ECONOMIST: Inflation fell to its lowest level in four years.",
+      "want": "dovish",
+      "got": "dovish"
+    },
+    {
+      "line": "CHAIR: We stand ready to provide liquidity as needed.",
+      "want": "dovish",
+      "got": "dovish"
+    },
+    {
+      "line": "ECONOMIST: Services inflation finally cracked, rents are falling fast.",
+      "want": "dovish",
+      "got": "dovish"
+    },
+    {
+      "line": "CEO: We are cutting full-year guidance and pausing buybacks.",
+      "want": "risk_off",
+      "got": "risk_off"
+    },
+    {
+      "line": "ANALYST: The exchange has halted withdrawals pending an investigation.",
+      "want": "risk_off",
+      "got": "risk_off"
+    },
+    {
+      "line": "CHAIR: Credit conditions have tightened sharply in recent weeks.",
+      "want": "risk_off",
+      "got": "hawkish"
+    },
+    {
+      "line": "CEO: Revenue beat expectations and we are raising guidance for the year.",
+      "want": "risk_on",
+      "got": "risk_on"
+    },
+    {
+      "line": "ANALYST: A major exchange just approved the asset for spot trading.",
+      "want": "risk_on",
+      "got": "risk_on"
+    },
+    {
+      "line": "DEV: The upgrade shipped on mainnet without a single issue.",
+      "want": "risk_on",
+      "got": "none"
+    },
+    {
+      "line": "CHAIR: Good afternoon, and thank you for joining us.",
+      "want": "none",
+      "got": "none"
+    },
+    {
+      "line": "CHAIR: I will take your questions now.",
+      "want": "none",
+      "got": "none"
+    },
+    {
+      "line": "ECONOMIST: Let me pull up the table so we can look at it together.",
+      "want": "none",
+      "got": "none"
+    },
+    {
+      "line": "CHAIR: As I said earlier, we remain data dependent.",
+      "want": "none",
+      "got": "none"
+    },
+    {
+      "line": "HOST: Next item on the agenda is documentation.",
+      "want": "none",
+      "got": "none"
+    },
+    {
+      "line": "CEO: I want to thank our employees for a great quarter of work.",
+      "want": "none",
+      "got": "none"
+    },
+    {
+      "line": "ANALYST: Coffee is on me today, team.",
+      "want": "none",
+      "got": "none"
+    },
+    {
+      "line": "CHAIR: Another reduction in December is far from assured.",
+      "wantTrigger": "t1",
+      "gotTrigger": "t1"
+    },
+    {
+      "line": "CHAIR: I would not count on a cut at our final meeting of the year.",
+      "wantTrigger": "t1",
+      "gotTrigger": "t1"
+    },
+    {
+      "line": "DEV: Mainnet will have to wait until next quarter.",
+      "wantTrigger": "t2",
+      "gotTrigger": "t2"
+    },
+    {
+      "line": "DEV: We are pushing the fork date back by several weeks.",
+      "wantTrigger": "t2",
+      "gotTrigger": "t2"
+    },
+    {
+      "line": "ANALYST: Two percent of supply gets released from vesting at noon.",
+      "wantTrigger": "t3",
+      "gotTrigger": "t3"
+    },
+    {
+      "line": "ANALYST: Team tokens start vesting tomorrow, a big chunk of supply.",
+      "wantTrigger": "t3",
+      "gotTrigger": "t3"
+    },
+    {
+      "line": "CHAIR: A December cut remains very much on the table.",
+      "wantTrigger": null,
+      "gotTrigger": null
+    },
+    {
+      "line": "DEV: The upgrade date is confirmed and nothing has changed.",
+      "wantTrigger": null,
+      "gotTrigger": null
+    },
+    {
+      "line": "ANALYST: No unlocks on the calendar for the next three months.",
+      "wantTrigger": null,
+      "gotTrigger": null
+    },
+    {
+      "line": "CHAIR: Inflation has come down meaningfully.",
+      "wantTrigger": null,
+      "gotTrigger": null
+    }
+  ]
+}

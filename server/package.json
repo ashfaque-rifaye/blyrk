@@ -12,7 +12,9 @@
     "selftest": "tsx src/selftest.ts",
     "demo": "tsx src/director.ts",
     "voices": "tsx src/voices.ts",
-    "align": "tsx src/align.ts"
+    "align": "tsx src/align.ts",
+    "eval": "tsx src/eval.ts",
+    "narrate": "tsx src/narrate.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

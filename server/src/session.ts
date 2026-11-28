@@ -37,7 +37,8 @@ class Session {
   basePrice = 0
   price = 0
   dayChangePct = 0
-  replayPct = 0
+  replayPct = 0 // scripted target move
+  tapePct = 0 // where the replay tape is now: eases toward the target like a market digesting news
   position = { qty: this.sc.startQty, entry: config.startEntryPrice }
   startQty = this.sc.startQty
   realized = 0
@@ -86,7 +87,7 @@ class Session {
       tour: this.tour,
       price: this.price,
       // During a replay the tape follows the script; otherwise it's the real 24h change.
-      changePct: this.replay && this.status === 'live' ? this.replayPct : this.dayChangePct,
+      changePct: this.replay && this.status === 'live' ? this.tapePct : this.dayChangePct,
       position: { ...this.position },
       pnl: this.pnl,
       captions: this.captions.slice(-4),
@@ -144,6 +145,7 @@ class Session {
       startedAt: Date.now(),
       basePrice: 0,
       replayPct: 0,
+      tapePct: 0,
       realized: 0,
       tone: 0,
       captions: [],
@@ -166,7 +168,7 @@ class Session {
     if (this.replay && !config.startEntryPrice) this.position.entry = round5(this.basePrice * 0.996)
     this.entry0 = this.position.entry
 
-    this.timers.push(setInterval(() => this.tick(), 1000))
+    this.timers.push(setInterval(() => this.tick(), 500))
     if (!this.replay) this.timers.push(setInterval(() => void this.refreshPrice(), 2000))
     if (this.replay) this.timers.push(setInterval(() => this.playScript(), 250))
 
@@ -196,9 +198,11 @@ class Session {
 
   private tick() {
     if (this.replay && this.basePrice) {
-      // Small noise around the scripted move keeps the tape alive.
-      const noise = (Math.random() - 0.5) * 0.03
-      this.price = round5(this.basePrice * (1 + (this.replayPct + noise) / 100))
+      // The market digests words over seconds, not instantly: ease toward the
+      // scripted move (time constant ~4 s), plus a little noise.
+      this.tapePct += (this.replayPct - this.tapePct) * (1 - Math.exp(-0.5 / 4))
+      const noise = (Math.random() - 0.5) * 0.02
+      this.price = round5(this.basePrice * (1 + (this.tapePct + noise) / 100))
     }
     emit({ type: 'snapshot', snapshot: this.snapshot() })
   }

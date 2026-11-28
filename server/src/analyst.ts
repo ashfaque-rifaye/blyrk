@@ -13,7 +13,7 @@ const SignalSchema = z.object({
   strength: z.number().int().min(1).max(3).describe('1 = mild, 2 = clear, 3 = major surprise'),
   headline: z
     .string()
-    .describe('2-4 word news headline, plain ASCII, <= 24 characters, grammatical. Examples: "No December cut", "QT ends Dec 1", "Guidance raised"'),
+    .describe('newswire-style headline of 2-4 plain English words, <= 24 characters, no abbreviations of negations. Examples: "December cut in doubt", "QT ends Dec 1", "Hiring is slowing", "Guidance raised"'),
   quote: z
     .string()
     .describe('the shortest verbatim phrase from the newest line that carries the news, <= 60 characters, complete words, no trailing fragment'),

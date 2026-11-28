@@ -1,0 +1,145 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root { --g: #3dff7a; --g2: #1f8a45; --bg: #050806; --ink: #eaf3ec; --mute: #85998c; --red: #ff5d6c; --blue: #6bc7ff; --amber: #ffcf4d; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); color: var(--ink); font-family: Inter, sans-serif; }
+  .scene { position: absolute; inset: 0; display: none; }
+  .abs { position: absolute; }
+  .grain { position: absolute; inset: 0; pointer-events: none; opacity: .06; background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 3px 3px; }
+  .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.7)); }
+  .kicker { font: 600 22px Inter; letter-spacing: .32em; text-transform: uppercase; color: #9fb8a7; }
+  .big { font: 800 96px/1.02 Unbounded; letter-spacing: -.01em; }
+  .mid { font: 700 56px/1.1 Unbounded; }
+  .serif-q { font: 500 64px/1.2 Inter; font-style: italic; color: #fff; }
+  .g { color: var(--g); text-shadow: 0 0 22px rgba(61,255,122,.45); }
+  .red { color: var(--red); }
+  .sub { position: absolute; left: 0; right: 0; bottom: 54px; text-align: center; font: 500 30px Inter; color: #fff;
+         text-shadow: 0 2px 8px #000, 0 0 2px #000; padding: 0 240px; }
+  .tag { display: inline-block; padding: 8px 16px; border: 1px solid #2a3a30; border-radius: 999px; font: 600 18px Inter; color: #b9cbbf; background: rgba(12,18,14,.8); }
+
+  /* Lens: the real G2 framebuffer from the simulator */
+  .lens { position: absolute; width: 1152px; height: 576px; border-radius: 34px; background: #010201;
+          box-shadow: 0 0 0 2px #17251c, 0 0 0 14px #0b110d, 0 0 0 16px #1c2a21, 0 40px 120px rgba(0,0,0,.8), inset 0 0 80px rgba(61,255,122,.05); overflow: hidden; }
+  .lens img { width: 100%; height: 100%; image-rendering: pixelated; filter: drop-shadow(0 0 5px rgba(61,255,122,.7)); }
+  .lens::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.06), transparent 30%, transparent 70%, rgba(255,255,255,.03)); }
+  .lens-label { position: absolute; font: 600 16px Inter; letter-spacing: .2em; color: #5f7a69; text-transform: uppercase; }
+
+  /* TV */
+  .tv { position: absolute; border-radius: 18px; overflow: hidden; background: radial-gradient(ellipse at 50% 25%, #1c2733, #0a0e12 70%); box-shadow: 0 30px 90px rgba(0,0,0,.6), 0 0 0 1px #1f2a33; }
+  .tv .bar { position: absolute; top: 18px; left: 22px; right: 22px; display: flex; justify-content: space-between; font: 700 18px Inter; letter-spacing: .08em; }
+  .tv .live { display: flex; gap: 10px; align-items: center; }
+  .tv .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--red); }
+  .tv .podium { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 220px; height: 220px; border-radius: 50%; border: 2px solid #2b3946; display: grid; place-items: center; font: 600 14px Inter; letter-spacing: .3em; color: #3c4a57; text-align: center; }
+  .tv .lower { position: absolute; left: 22px; right: 22px; bottom: 20px; padding: 16px 20px; border-left: 4px solid #fff; background: rgba(8,12,15,.86); border-radius: 6px; }
+  .tv .who { font: 600 14px Inter; letter-spacing: .2em; color: var(--mute); }
+  .tv .said { font: 500 27px/1.3 Inter; margin-top: 4px; }
+  .tv .flash { position: absolute; top: 64px; left: 22px; right: 22px; padding: 12px 16px; border-radius: 8px; font: 700 20px Inter; }
+  .flash.hawk { background: rgba(255,93,108,.15); border: 1px solid rgba(255,93,108,.55); color: #ffd6db; }
+  .flash.dove { background: rgba(107,199,255,.13); border: 1px solid rgba(107,199,255,.5); color: #d9f0ff; }
+
+  /* Chart */
+  .chart { position: absolute; }
+  .chart svg { overflow: visible; }
+
+  .card { position: absolute; border-radius: 16px; background: rgba(10,15,12,.92); border: 1px solid #22332a; box-shadow: 0 20px 60px rgba(0,0,0,.5); padding: 22px 26px; }
+  .card h4 { font: 600 15px Inter; letter-spacing: .22em; color: var(--mute); text-transform: uppercase; margin-bottom: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; font: 600 19px Inter; background: rgba(61,255,122,.1); border: 1px solid rgba(61,255,122,.45); color: #c9ffd9; margin: 4px 6px 4px 0; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .node { position: absolute; width: 300px; padding: 20px; border-radius: 16px; background: #0c130f; border: 1px solid #243629; text-align: left; }
+  .node b { display: block; font: 700 24px Unbounded; margin-bottom: 6px; }
+  .node span { font: 500 18px Inter; color: #a9bcb0; }
+  .metric { position: absolute; width: 380px; }
+  .metric .n { font: 800 88px/1 Unbounded; }
+  .metric .l { font: 500 22px Inter; color: #a9bcb0; margin-top: 10px; }
+  .wordmark { font: 800 150px Unbounded; letter-spacing: .06em; color: #effff3; text-shadow: 0 0 30px rgba(61,255,122,.25); }
+</style>
+</head>
+<body>
+<!-- 1 STORY -->
+<section class="scene" id="s-story">
+  <div class="abs" id="st-clock" style="left:0;right:0;top:330px;text-align:center;font:800 210px Unbounded;letter-spacing:.02em">14:31</div>
+  <div class="abs kicker" id="st-k1" style="left:0;right:0;top:600px;text-align:center">a central bank press conference</div>
+  <div class="abs serif-q" id="st-quote" style="left:0;right:0;top:240px;text-align:center">“…not a foregone conclusion.”</div>
+  <div class="abs" id="st-chart" style="left:360px;top:440px;width:1200px;height:300px"></div>
+  <div class="abs" id="st-race" style="left:0;right:0;top:250px;display:flex;justify-content:center;gap:28px"></div>
+  <div class="abs mid" id="st-gone" style="left:0;right:0;top:640px;text-align:center">The move is <span class="red">gone.</span></div>
+  <div class="abs big" id="st-words" style="left:0;right:0;top:420px;text-align:center">Markets move on <span class="g">words.</span></div>
+  <div class="grain"></div><div class="vignette"></div>
+</section>
+
+<!-- 2 BRAND -->
+<section class="scene" id="s-brand">
+  <div class="abs" id="br-lock" style="left:0;right:0;top:390px;display:flex;justify-content:center;align-items:center;gap:40px">
+    <svg id="br-mark" width="230" height="230" viewBox="0 0 24 24" fill="none" stroke="#3DFF7A" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 14px rgba(61,255,122,.8)) drop-shadow(0 0 50px rgba(61,255,122,.35))">
+      <g transform="translate(2.5 -0.6)"><path class="mk" d="M5 21V4.2" stroke-width="2.6"/><path class="mk" d="M1.9 7.3 5 4.2l3.1 3.1" stroke-width="2.6"/><path class="mk" d="M5 10.6h6.9a5.2 5.2 0 0 1 0 10.4H5" stroke-width="2.6"/><path class="mk" d="M8.6 14.7v2.2M11.1 13.4v4.8M13.6 14.4v2.8" stroke-width="1.7"/></g>
+    </svg>
+    <div class="wordmark" id="br-word">BLYRK</div>
+  </div>
+  <div class="abs kicker" id="br-tag" style="left:0;right:0;top:700px;text-align:center;color:#cfe9d7;font-size:26px">live captions that can trade · on even realities g2</div>
+  <div class="grain"></div><div class="vignette"></div>
+</section>
+
+<!-- 3 SETUP / 4 LIVE share the lens -->
+<section class="scene" id="s-demo">
+  <div class="tv" id="tv" style="left:70px;top:90px;width:760px;height:600px">
+    <div class="bar"><div class="live"><div class="dot"></div><span>LIVE</span><span id="tv-ev" style="color:#9fb0bd;font-weight:600;letter-spacing:.06em"></span></div><div id="tv-tick" class="mono"></div></div>
+    <div class="flash" id="tv-flash"></div>
+    <div class="podium">PRESS<br>BRIEFING</div>
+    <div class="lower"><div class="who" id="tv-who"></div><div class="said" id="tv-said"></div></div>
+  </div>
+  <div class="lens" id="lens"><img id="lens-img" /></div>
+  <div class="lens-label" id="lens-label">Even G2 lens · live simulator capture</div>
+  <div class="chart" id="chart" style="left:70px;top:740px;width:1780px;height:250px"></div>
+  <div class="abs" id="side" style="left:70px;top:150px;width:560px"></div>
+  <div class="card" id="callout" style="display:none"></div>
+  <div class="abs big" id="demo-big" style="left:0;right:0;text-align:center;display:none"></div>
+  <div class="grain"></div>
+</section>
+
+<!-- 5 RECAP -->
+<section class="scene" id="s-recap">
+  <div class="lens" id="rc-lens" style="left:70px;top:120px;width:864px;height:432px"><img id="rc-img" /></div>
+  <div class="abs" style="left:1010px;top:120px;width:840px">
+    <div class="kicker">blyrk alpha</div>
+    <div class="abs" id="rc-alpha" style="top:46px;font:800 150px/1 Unbounded"></div>
+    <div class="abs" style="top:220px;font:500 28px Inter;color:#a9bcb0">vs. simply holding the position, this session</div>
+  </div>
+  <div class="card" id="rc-tg" style="left:70px;top:620px;width:860px;height:390px"></div>
+  <div class="card" id="rc-notion" style="left:990px;top:440px;width:860px;height:570px"></div>
+  <div class="grain"></div>
+</section>
+
+<!-- 6 HOW -->
+<section class="scene" id="s-how">
+  <div class="abs kicker" style="left:120px;top:90px">how it works</div>
+  <div class="abs mid" style="left:120px;top:130px">From spoken words to a guarded order<span class="g">.</span></div>
+  <div id="how-nodes"></div>
+  <svg class="abs" id="how-wires" style="left:0;top:0" width="1920" height="1080"></svg>
+  <div id="how-metrics"></div>
+  <div class="grain"></div>
+</section>
+
+<!-- 7 CLOSE -->
+<section class="scene" id="s-close">
+  <div class="abs" id="cl-lock" style="left:0;right:0;top:300px;display:flex;justify-content:center;align-items:center;gap:34px">
+    <svg width="170" height="170" viewBox="0 0 24 24" fill="none" stroke="#3DFF7A" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 12px rgba(61,255,122,.75))">
+      <g transform="translate(2.5 -0.6)"><path d="M5 21V4.2" stroke-width="2.6"/><path d="M1.9 7.3 5 4.2l3.1 3.1" stroke-width="2.6"/><path d="M5 10.6h6.9a5.2 5.2 0 0 1 0 10.4H5" stroke-width="2.6"/><path d="M8.6 14.7v2.2M11.1 13.4v4.8M13.6 14.4v2.8" stroke-width="1.7"/></g>
+    </svg>
+    <div class="wordmark" style="font-size:120px">BLYRK</div>
+  </div>
+  <div class="abs" id="cl-tag" style="left:0;right:0;top:540px;text-align:center;font:600 40px Inter">Limit orders fire on price. <span class="g">Blyrk fires on words.</span></div>
+  <div class="abs" id="cl-chips" style="left:0;right:0;top:650px;text-align:center"></div>
+  <div class="abs mono" id="cl-url" style="left:0;right:0;top:800px;text-align:center;font-size:28px;color:#a9bcb0">github.com/ashfaque-rifaye/blyrk</div>
+  <div class="abs kicker" style="left:0;right:0;top:860px;text-align:center;font-size:16px">heads up · even realities hackathon · exchanges &amp; stocks · testnet only</div>
+  <div class="grain"></div><div class="vignette"></div>
+</section>
+
+<div class="sub" id="sub"></div>
+
+<script src="stage.js"></script>
+</body>
+</html>

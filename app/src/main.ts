@@ -326,6 +326,8 @@ function onServer(e: ServerEvent) {
       break
     case 'signal':
       // A new signal interrupts the live view, never an order in flight.
+      // A word trigger counting down to execution is never interrupted.
+      if (st.mode === 'signal' && st.autoAt) break
       if (['live', 'signal', 'command', 'armed'].includes(st.mode)) {
         st.signal = e.signal
         st.signalUntil = Date.now() + SIGNAL_SECONDS * 1000

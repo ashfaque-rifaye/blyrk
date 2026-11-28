@@ -1,4 +1,8 @@
+<p align="center"><img src="brand/blyrk-logo-dark.png" alt="Blyrk" width="720" /></p>
+
 # Blyrk
+
+**Limit orders fire on price. Blyrk fires on words.**
 
 **Live captions that can trade.** Blyrk listens to market-moving events (a Fed press conference, a CPI print, an earnings call, a voice note in your trading group) and puts the words on your **Even Realities G2** glasses. When something is said that moves your position, Blyrk shows the exact quote, the impact on *your* P&L and one action. One tap executes it on Binance (testnet), posts the trade card to Telegram, and the whole session lands in Notion.
 
@@ -6,7 +10,7 @@ Built for the [Heads Up: Even Realities Hackathon](https://dorahacks.io/hackatho
 
 **Track:** Exchanges & Stocks (Binance) · also eligible for *Best Telegram integration*
 
-> Status: work in progress. Built during the hackathon.
+> Built during the hackathon (Nov 23–29, 2026). Runs fully in the Even Hub simulator with **zero keys** (replay scenarios, paper fills, keyword rules); add keys for Claude, Gemini, Binance testnet, Telegram and Notion to light everything up.
 
 ## The problem
 
@@ -25,6 +29,35 @@ Smart glasses already do live captions (Meta Ray-Ban Display). Nobody has connec
 - **Metered, multi-model AI.** Claude Haiku → Gemini (Vertex AI, AI Studio) → rules, with per-call cost, a hard budget and endpoint health checks. A full session costs about $0.002.
 
 Full feature list and the 3-minute demo script: [docs/DEMO.md](docs/DEMO.md).
+
+## Try it in 60 seconds (no glasses, no keys)
+
+1. Start the server, the app and the simulator (see **Setup** below).
+2. The lens shows the **Blyrk logo**, then a 5-card intro to the capabilities.
+3. Pick **▶ Guided tour** in the scenario list. The event plays in real time with its own voices (on the Broadcast page `http://localhost:8790/broadcast/` and the phone companion) and the lens coaches you: `TIP > Claude flagged it · tap = act · swipe = skip`.
+
+### Scenarios (real time, live Binance prices)
+
+| Scenario | Event | Asset | Built-in word trigger |
+|---|---|---|---|
+| FOMC presser | Central bank press conference, live Q&A | BTC | If the chair rules out a December rate cut, sell 50% |
+| CPI print | Inflation release read live on a markets desk | BTC | If core inflation comes in hotter than expected, sell 50% |
+| Core devs call | Protocol developers discuss an upgrade | ETH | If the upgrade is delayed, sell 50% |
+| Desk voice notes | Your trading desk's Telegram voice notes | SOL | If someone mentions a token unlock, sell 25% |
+| Live microphone | Whatever you are listening to | any | your Notion playbook + whatever you arm by voice |
+
+All scenario lines are fictional and written for Blyrk; each is voiced (two speakers, Gemini TTS) and aligned so captions fire with the audio.
+
+### Measured, not guessed
+
+`npm run eval` (server) runs a labeled set through the live model chain:
+
+| | Result |
+|---|---|
+| Market-moving line detection (24 lines) | **22 / 24** |
+| Word-trigger paraphrase matching (10 cases, incl. 4 must-not-fire) | **10 / 10** |
+| Latency, quote → verdict (Claude Haiku) | median **1.4 s**, p90 2.0 s |
+| AI cost of a full session | **~$0.002** |
 
 ## How it works
 
@@ -119,7 +152,10 @@ Click the green canvas to tap, double-click to double-tap, hold for long press.
 | Path | What |
 |---|---|
 | `app/` | Glasses app: Vite + TypeScript + Even Hub SDK |
-| `server/` | Node backend: session engine, Claude, speech-to-text, Binance, Telegram, Notion |
+| `server/` | Node backend: session engine, scenarios, Claude, Gemini speech-to-text, Binance, Telegram, Notion, usage meter |
+| `server/public/broadcast/` | The "TV" view of an event, with its voiced audio and a mirror of what reached the lens |
+| `brand/` | Logo (SVG + PNG), G2 splash (288×144 grey), 24×24 store icon |
+| `video/` | Reproducible demo film: `capture.ts` records a real simulator session, `stage/` renders every frame, `render.ts` mixes narration and sound |
 
 ## Pre-existing work
 

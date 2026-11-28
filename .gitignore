@@ -30,3 +30,4 @@ server/public/audio/*/[0-9]*.wav
 server/public/audio/*/*.mp3
 video/assets/test/
 video/out/
+video/assets/narration/*.raw.wav
