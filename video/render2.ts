@@ -75,7 +75,8 @@ const TOTAL = t
 console.log(timeline.map(s => `${s.id}:${s.start.toFixed(1)}-${s.end.toFixed(1)}`).join(' '), `= ${TOTAL.toFixed(1)}s`)
 
 const screens: Record<string, string> = {}
-for (const k of ['telegram', 'notion']) if (existsSync(resolve(`assets/screens/${k}.png`))) screens[k] = `../assets/screens/${k}.png`
+// Real screenshots (privacy: only the Blyrk chat / the Blyrk journal page are in frame).
+for (const [k, f] of [['telegram', 'telegram.png'], ['notion', 'notion2.png']]) if (existsSync(resolve(`assets/screens/${f}`))) screens[k] = `../assets/screens/${f}`
 const DATA = {
   timeline,
   session: { frames, events, desk: surfaces.desk, phone: surfaces.phone, base: `../assets/session/${SC}/` },
@@ -90,7 +91,7 @@ const DATA = {
 // ---- frames ----------------------------------------------------------------
 const silent = join(OUT, 'film2-silent.mp4')
 if (!mixOnly) {
-  const browser = await puppeteer.launch({ executablePath: BROWSER, headless: true, args: ['--hide-scrollbars', '--allow-file-access-from-files', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+  const browser = await puppeteer.launch({ executablePath: BROWSER, headless: true, args: ['--hide-scrollbars', '--allow-file-access-from-files', ...(process.env.GL === 'swiftshader' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])] })
   const page = await browser.newPage()
   page.on('pageerror', e => console.log('pageerror:', e.message))
   await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 })

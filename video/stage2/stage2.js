@@ -115,13 +115,13 @@ B.trigger = () => `
   <div class="card" id="px" style="left:1040px;top:790px;width:800px;height:170px;padding:8px 14px"></div>`
 B.readd = B.trigger
 B.sync = () => `
-  <div class="laptop" id="lap" style="left:120px;top:150px;width:1060px"><div class="screen"><img id="lapi"/></div><div class="base"></div></div>
-  <div class="phone" id="ph2" style="left:1260px;top:110px;width:330px"><div class="notch"></div><img id="phi"/></div>
-  <div class="card" id="tg" style="left:1520px;top:520px;width:360px;padding:18px 20px"></div>
-  <div class="card" id="nt" style="left:1260px;top:760px;width:600px;padding:18px 20px"></div>
-  <div class="card" id="au" style="left:120px;top:840px;width:640px;padding:16px 22px"></div>
-  <div class="abs eyebrow" id="lbl1" style="left:130px;top:110px">web console · any browser</div>
-  <div class="abs eyebrow" id="lbl2" style="left:1270px;top:72px">phone · synced</div>`
+  <div class="laptop" id="lap" style="left:110px;top:150px;width:960px"><div class="screen"><img id="lapi"/></div><div class="base"></div></div>
+  <div class="phone" id="ph2" style="left:1110px;top:130px;width:290px"><div class="notch"></div><img id="phi"/></div>
+  <div class="card" id="tg" style="left:1440px;top:120px;width:430px;padding:12px"></div>
+  <div class="card" id="nt" style="left:1440px;top:470px;width:430px;padding:12px"></div>
+  <div class="card" id="au" style="left:110px;top:820px;width:640px;padding:16px 22px"></div>
+  <div class="abs eyebrow" id="lbl1" style="left:120px;top:110px">web console · any browser</div>
+  <div class="abs eyebrow" id="lbl2" style="left:1120px;top:92px">phone · synced</div>`
 B.outro = () => `
   <div class="abs" id="alpha" style="left:0;right:0;top:170px;text-align:center"><div class="eyebrow">this session</div><div class="serif" style="font-size:210px;line-height:1"><em class="acc" id="alphan" style="font-style:italic"></em></div><div style="font:500 28px Inter;color:#555">better than simply holding</div></div>
   <div class="abs" id="mets" style="left:0;right:0;top:430px;display:flex;justify-content:center;gap:140px"></div>
@@ -231,11 +231,11 @@ D_.sync = async (t, sc) => {
   set($('ph2'), ramp(u, 0.7, 0.6), (1 - ramp(u, 0.7, 0.6)) * 40); set($('lbl2'), ramp(u, 1, 0.5))
   const tr = D.session.events.filter(x => x.e.type === 'trade').map(x => x.e.trade)
   $('tg').innerHTML = D.screens.telegram
-    ? `<img src="${D.screens.telegram}" style="width:100%;border-radius:12px"/>`
+    ? `<div class="eyebrow" style="font-size:12px;margin:2px 4px 8px">telegram · real chat with @Blyrk_bot</div><img src="${D.screens.telegram}" style="width:100%;border-radius:12px"/>`
     : `<div class="eyebrow" style="font-size:13px">telegram · @Blyrk_bot</div>${tr.slice(0, 2).map(x => `<div style="font:600 19px Inter;margin-top:10px">${x.side === 'SELL' ? '🔻' : '🟢'} ${x.side} ${x.qty} BTC @ ${fmt(x.price)}</div><div style="font:500 15px Inter;color:#666">Binance testnet #${x.orderId}</div>`).join('')}`
   set($('tg'), ramp(u, 1.6, 0.5), (1 - ramp(u, 1.6, 0.5)) * 30)
   $('nt').innerHTML = D.screens.notion
-    ? `<img src="${D.screens.notion}" style="width:100%;border-radius:12px"/>`
+    ? `<div class="eyebrow" style="font-size:12px;margin:2px 4px 8px">notion · the session journal blyrk wrote</div><img src="${D.screens.notion}" style="width:100%;border-radius:12px"/>`
     : `<div class="eyebrow" style="font-size:13px">notion · session journal</div><div style="font:700 24px Inter;margin-top:8px">🎙️ Blyrk · FOMC presser</div><div style="font:500 17px Inter;color:#555;margin-top:6px">${esc(D.recap.lines[0])} · ${esc(D.recap.lines[1])}</div><div style="font:500 16px Inter;color:#777;margin-top:6px">Recap · Blyrk Alpha · Word triggers · Signals · Trades · Audit trail · Transcript</div>`
   set($('nt'), ramp(u, 2.4, 0.5), (1 - ramp(u, 2.4, 0.5)) * 30)
   $('au').innerHTML = `<div class="eyebrow" style="font-size:13px">audit trail · sha-256 chain</div><div style="font:700 24px Inter;margin-top:6px"><span class="acc">✓ verified</span> · ${D.audit.entries} entries</div><div style="margin-top:8px"><span class="chip g">wearer</span><span class="chip" style="background:#fff6dc;border-color:#f1dfa4;color:#8a6a00">rule</span><span class="chip" style="background:#efe9ff;border-color:#d8ccff;color:#5b3fbf">ai</span><span class="chip r">guard</span></div>`
