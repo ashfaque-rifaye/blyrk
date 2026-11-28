@@ -21,6 +21,7 @@ const PRICES: Record<string, { in: number; audioIn?: number; out: number; perCal
   'gemini-3.1-flash-tts-preview': { in: 1.0, out: 20.0 },
   'gemini-3.8-flash-lite-tts': { in: 0.5, out: 6.0 },
   'gemini-nano-banana-2.1': { in: 1.5, out: 30.0 },
+  'gemini-2.5-flash-image': { in: 0.3, out: 30.0 },
   'lyria-002': { in: 0, out: 0, perCall: 0.06 }, // $0.06 per 30 s clip
 }
 

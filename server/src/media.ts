@@ -19,7 +19,12 @@ const TTS_ENDPOINT = VERTEX_TTS ? 'us-central1-aiplatform.googleapis.com' : 'gen
 const TTS_PROVIDER = VERTEX_TTS ? 'gemini-vertex' : 'gemini-studio'
 
 export const TTS_MODEL = process.env.TTS_MODEL ?? (process.env.TTS_BACKEND === 'vertex' ? 'gemini-2.5-flash-tts' : 'gemini-3.8-flash-tts')
-export const IMAGE_MODEL = process.env.IMAGE_MODEL ?? 'gemini-nano-banana-2.1'
+// IMAGE_BACKEND=vertex generates stills on Vertex AI (paid; AI Studio free tier has no image quota).
+const VERTEX_IMAGE = process.env.IMAGE_BACKEND === 'vertex'
+export const IMAGE_MODEL = process.env.IMAGE_MODEL ?? (VERTEX_IMAGE ? 'gemini-2.5-flash-image' : 'gemini-nano-banana-2.1')
+const imageAi = () => (VERTEX_IMAGE ? new GoogleGenAI({ vertexai: true, project: config.vertexProject, location: 'global', apiKey: undefined }) : ai())
+const IMG_PROVIDER = VERTEX_IMAGE ? 'gemini-vertex' : 'gemini-studio'
+const IMG_ENDPOINT = VERTEX_IMAGE ? 'aiplatform.googleapis.com' : ENDPOINT
 
 function usageOf(res: any) {
   const u = res.usageMetadata ?? {}
@@ -103,21 +108,21 @@ ${script}` }] }],
 /** Generate one 16:9 still. Writes PNG/JPEG bytes to `outFile`. */
 export async function image(prompt: string, outFile: string, size: '1K' | '2K' = '2K') {
   assertModelAllowed(IMAGE_MODEL)
-  preflight(ENDPOINT)
+  preflight(IMG_ENDPOINT)
   const t0 = Date.now()
   try {
-    const res = await ai().models.generateContent({
+    const res = await imageAi().models.generateContent({
       model: IMAGE_MODEL,
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       config: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '16:9', imageSize: size } },
     })
-    record({ provider: 'gemini-studio', endpoint: ENDPOINT, model: IMAGE_MODEL, task: 'image', ...usageOf(res), latencyMs: Date.now() - t0, ok: true })
+    record({ provider: IMG_PROVIDER, endpoint: IMG_ENDPOINT, model: IMAGE_MODEL, task: 'image', ...usageOf(res), latencyMs: Date.now() - t0, ok: true })
     const part = res.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)
     if (!part?.inlineData?.data) throw new Error('No image in response')
     writeFileSync(outFile, Buffer.from(part.inlineData.data, 'base64'))
     return part.inlineData.mimeType
   } catch (err) {
-    record({ provider: 'gemini-studio', endpoint: ENDPOINT, model: IMAGE_MODEL, task: 'image', inputTokens: 0, audioTokens: 0, outputTokens: 0, latencyMs: Date.now() - t0, ok: false, error: (err as Error).message.slice(0, 300) })
+    record({ provider: IMG_PROVIDER, endpoint: IMG_ENDPOINT, model: IMAGE_MODEL, task: 'image', inputTokens: 0, audioTokens: 0, outputTokens: 0, latencyMs: Date.now() - t0, ok: false, error: (err as Error).message.slice(0, 300) })
     throw err
   }
 }

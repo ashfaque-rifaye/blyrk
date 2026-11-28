@@ -37,17 +37,19 @@ Full feature list and the 3-minute demo script: [docs/DEMO.md](docs/DEMO.md).
 2. The lens shows the **Blyrk logo**, then a 5-card intro to the capabilities.
 3. Pick **▶ Guided tour** in the scenario list. The event plays in real time with its own voices (on the Broadcast page `http://localhost:8790/broadcast/` and the phone companion) and the lens coaches you: `TIP > Claude flagged it · tap = act · swipe = skip`.
 
-### Scenarios (real time, live Binance prices)
+### Scenarios (real time; crypto on live Binance prices, stocks on a paper broker)
 
 | Scenario | Event | Asset | Built-in word trigger |
 |---|---|---|---|
+| Q4 earnings call | A chipmaker beats on revenue, then cuts guidance; free cash flow turns negative | NWSC (fictional stock, paper broker) | If they cut guidance, sell 50% |
+| Repo rate decision | A central bank cuts the repo rate 25 bp and turns accommodative | KSTRL (fictional housing lender, ₹, paper broker) | If the governor signals more cuts ahead, buy 25% |
 | FOMC presser | Central bank press conference, live Q&A | BTC | If the chair rules out a December rate cut, sell 50% |
 | CPI print | Inflation release read live on a markets desk | BTC | If core inflation comes in hotter than expected, sell 50% |
 | Core devs call | Protocol developers discuss an upgrade | ETH | If the upgrade is delayed, sell 50% |
 | Desk voice notes | Your trading desk's Telegram voice notes | SOL | If someone mentions a token unlock, sell 25% |
 | Live microphone | Whatever you are listening to | any | your Notion playbook + whatever you arm by voice |
 
-All scenario lines are fictional and written for Blyrk; each is voiced (two speakers, Gemini TTS) and aligned so captions fire with the audio.
+All scenario lines, companies and officials are fictional and written for Blyrk; each is voiced (two speakers, Gemini TTS) and aligned so captions fire with the audio.
 
 ### Everything stays in sync
 
@@ -58,6 +60,7 @@ All scenario lines are fictional and written for Blyrk; each is voiced (two spea
 | **Blyrk Console** (`/console`, any browser, phone or desktop) | Live session, lens mirror, tone, P&L, arm/disarm word triggers, activity, session history; can start a scenario that the glasses pick up |
 | **Telegram** (`@Blyrk_bot`) | Alerts when listening starts, triggers arm, Reflex Guard blocks; trade cards with the quote that caused them; session recap |
 | **Notion** | Playbook page (word triggers in, as plain sentences) and a journal page per session (recap, alpha, triggers, signals, trades with Binance order ids, notes, audit trail, transcript) |
+| **Analytics** (Console → Analytics) | Price tape with every signal and fill, hawk/dove tone line, and per call: latency, the move 10 s and 30 s later, right or wrong, the edge acting on it earned; hit rate, vs. holding, if-followed-all (`GET /api/analytics`) |
 | **Audit trail** | Append-only, SHA-256 hash-chained log of every decision and who acted (wearer, rule, ai, guard, system); `GET /api/audit`, `/api/audit/verify` |
 
 ### Measured, not guessed
@@ -98,6 +101,10 @@ All scenario lines are fictional and written for Blyrk; each is voiced (two spea
 | **Trigger fired** | IF *your condition* · HEARD *the quote* · AUTO SELL in 3s | swipe = cancel · tap = now |
 | **Done** | Fill price, "posted to Telegram" | tap = undo (5 s) |
 | **Recap** | Signals, trades, P&L · saved to Notion | double-tap = exit |
+
+### The R1 ring
+
+Every lens input works from the **Even Realities R1** ring as well as the glasses' touch pads: **press** to act, **swipe** to skip a signal or cancel a trigger countdown, **hold** to talk (orders, notes, new word triggers), **double press** to end the session and save the journal.
 
 ### Voice modes
 

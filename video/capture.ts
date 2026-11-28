@@ -5,7 +5,7 @@
 // Prereqs: server :8790, app :5173, simulator with --automation-port 9898,
 // intro already seen (the app opens on the scenario picker after the splash).
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import puppeteer, { type Page } from 'puppeteer-core'
 import { BROWSER } from './snap.ts'
@@ -26,7 +26,7 @@ const t0 = Date.now()
 const now = () => (Date.now() - t0) / 1000
 const events: { t: number; e: any }[] = []
 const frames: { t: number; file: string }[] = []
-const surfaces: Record<string, { t: number; file: string }[]> = { desk: [], phone: [], analytics: [] }
+const surfaces: Record<string, { t: number; file: string }[]> = { desk: [], phone: [], analytics: [], companion: [] }
 let running = true
 const log = (m: string) => console.log(`[capture ${now().toFixed(1).padStart(5)}s] ${m}`)
 
@@ -63,6 +63,11 @@ async function recordSurfaces() {
   const desk = await open('desk', `${API}/console/`, 1600, 1000, 1)
   const phone = await open('phone', `${API}/console/?embed=1`, 390, 844, 2)
   const analytics = await open('analytics', `${API}/console/`, 1600, 900, 1)
+  // The Blyrk page inside the Even Realities phone app (read-only here: its POSTs are blocked so it never trades).
+  const companionPage = await open('companion', 'about:blank', 390, 844, 2)
+  await companionPage.setRequestInterception(true)
+  companionPage.on('request', r => (r.method() === 'POST' ? r.abort() : r.continue()))
+  await companionPage.goto('http://localhost:5173/?intro=skip', { waitUntil: 'networkidle2' })
   let i = 0
   const shoot = async (name: string, page: Page) => {
     const file = `f${String(i).padStart(5, '0')}.jpg`
@@ -74,7 +79,7 @@ async function recordSurfaces() {
     // The phone view follows the action: activity tab once trades start.
     if (events.some(x => x.e.type === 'trade') && i % 30 === 0) await phone.evaluate(() => (document.querySelector('[data-go="audit"]') as HTMLElement)?.click()).catch(() => {})
     if (i % 15 === 0) await analytics.evaluate(() => document.querySelector('.analytics')?.scrollIntoView({ block: 'start' })).catch(() => {})
-    await Promise.all([shoot('desk', desk), shoot('phone', phone), shoot('analytics', analytics)]).catch(() => {})
+    await Promise.all([shoot('desk', desk), shoot('phone', phone), shoot('analytics', analytics), shoot('companion', companionPage)]).catch(() => {})
     i++
     await sleep(Math.max(0, 330 - (Date.now() - ts)))
   }
@@ -133,6 +138,9 @@ async function main() {
 
   // A fresh simulator per capture: hot reloads leave its event bridge attached
   // to the old page. It opens on the Blyrk splash, then the scenario picker.
+  // A simulator left over from an earlier run would still own port 9898 and swallow our input.
+  spawnSync('taskkill', ['/IM', 'evenhub-simulator.exe', '/F'], { stdio: 'ignore' })
+  await sleep(800)
   log('launch simulator -> splash')
   const sim = spawn('evenhub-simulator', ['"http://localhost:5173/?intro=skip"', '--automation-port', '9898'], { shell: true, stdio: 'ignore' })
   for (let i = 0; i < 60; i++) {

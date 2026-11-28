@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync, existsSync, readFileSync, renameSync } from '
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { tts } from './media.js'
-import { NARRATION } from './narration-script.js'
+import { NARRATION, NARRATION3 } from './narration-script.js'
 import { transcribeAudio } from './llm.js'
 import { config } from './config.js'
 // Verify with Gemini 3.5 Flash-Lite (AI Studio): 2.5 Flash-Lite on Vertex can drop all but the last sentence of a long take.
@@ -13,18 +13,21 @@ config.sttOrder = ['gemini-studio', 'gemini-vertex']
 
 const STYLE = process.env.TTS_STYLE ?? 'Read the following text aloud exactly as written, word for word, in a confident, warm, energetic voice at a brisk natural pace'
 
-const out = fileURLToPath(new URL('../../video/assets/narration', import.meta.url))
+// NARR_SET=v3 voices the film v3 script into assets/narration3.
+const V3 = process.env.NARR_SET === 'v3'
+const SCRIPT: { id: string; text: string; voice?: string; style?: string }[] = V3 ? NARRATION3 : NARRATION
+const out = fileURLToPath(new URL(V3 ? '../../video/assets/narration3' : '../../video/assets/narration', import.meta.url))
 mkdirSync(out, { recursive: true })
 const only = process.argv[2]
 const durFile = `${out}/durations.json`
 const durations: Record<string, number> = existsSync(durFile) ? JSON.parse(readFileSync(durFile, 'utf8')) : {}
 const voice = process.env.NARRATOR_VOICE ?? 'Fenrir'
 let first = true
-for (const seg of NARRATION.filter(s => !only || s.id === only)) {
+for (const seg of SCRIPT.filter(s => !only || s.id === only)) {
   if (!first && process.env.TTS_BACKEND !== 'vertex') await new Promise(r => setTimeout(r, 21000)) // free tier: 3 requests per minute
   first = false
   const raw = `${out}/${seg.id}.raw.wav`
-  await tts(seg.text, raw, voice, STYLE)
+  await tts(seg.text, raw, seg.voice ?? voice, seg.style ?? STYLE)
   // Trim leading/trailing silence; cap internal pauses at 0.45 s.
   const wav = `${out}/${seg.id}.wav`
   spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', raw, '-af',

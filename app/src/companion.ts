@@ -23,7 +23,28 @@ export function enableAudioByDefault() {
   if (btn) btn.textContent = 'Event audio on (tap to mute)'
 }
 
+function card(cls: string, label: string, text: string) {
+  if (!feed) return
+  const p = document.createElement('p')
+  p.className = cls
+  const b = document.createElement('b')
+  b.textContent = label
+  p.append(b, text)
+  feed.append(p)
+  feed.scrollTop = feed.scrollHeight
+}
+
 export function companion(e: ServerEvent) {
+  // Signals, word triggers and fills show up on the phone too, in step with the lens.
+  if (e.type === 'signal') {
+    const s = e.signal
+    const bear = s.direction === 'hawkish' || s.direction === 'risk_off'
+    card(`sig ${bear ? 'bear' : 'bull'}`, s.trigger ? '⚡ TRIGGER' : s.direction.replace('_', ' ').toUpperCase(), `${s.headline} — "${s.quote}"`)
+  }
+  if (e.type === 'trade') {
+    const t = e.trade
+    card('fill', `■ ${t.side === 'SELL' ? 'SOLD' : 'BOUGHT'}`, `${t.qty} @ ${t.price.toFixed(2)} · ${t.venue === 'binance-testnet' ? `Binance testnet #${t.orderId}` : `paper #${t.orderId}`}`)
+  }
   if (e.type === 'snapshot' && eventEl) {
     eventEl.textContent = e.snapshot.status === 'live' ? `${e.snapshot.scenarioTitle} · ${e.snapshot.base}` : ''
     if (e.snapshot.status !== 'live' && track) {
