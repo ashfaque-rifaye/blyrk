@@ -7,13 +7,18 @@ import { assertModelAllowed, preflight, record } from './usage.js'
 import { pcmToWav } from './stt.js'
 
 const ENDPOINT = 'generativelanguage.googleapis.com'
+// TTS_BACKEND=vertex uses Gemini TTS on Vertex AI (paid, no free-tier daily cap).
+const VERTEX_TTS = process.env.TTS_BACKEND === 'vertex'
 const ai = () => {
+  if (VERTEX_TTS) return new GoogleGenAI({ vertexai: true, project: config.vertexProject, location: 'us-central1', apiKey: undefined })
   if (!config.geminiApiKey) throw new Error('GEMINI_API_KEY not set')
   // Speech and image output need the v1beta API surface.
   return new GoogleGenAI({ apiKey: config.geminiApiKey, apiVersion: 'v1beta' })
 }
+const TTS_ENDPOINT = VERTEX_TTS ? 'us-central1-aiplatform.googleapis.com' : 'generativelanguage.googleapis.com'
+const TTS_PROVIDER = VERTEX_TTS ? 'gemini-vertex' : 'gemini-studio'
 
-export const TTS_MODEL = process.env.TTS_MODEL ?? 'gemini-3.8-flash-tts'
+export const TTS_MODEL = process.env.TTS_MODEL ?? (process.env.TTS_BACKEND === 'vertex' ? 'gemini-2.5-flash-tts' : 'gemini-3.8-flash-tts')
 export const IMAGE_MODEL = process.env.IMAGE_MODEL ?? 'gemini-nano-banana-2.1'
 
 function usageOf(res: any) {
@@ -35,7 +40,7 @@ export async function tts(text: string, outWav: string, voice = 'Charon', style 
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
       },
     })
-    record({ provider: 'gemini-studio', endpoint: ENDPOINT, model: TTS_MODEL, task: 'tts', ...usageOf(res), latencyMs: Date.now() - t0, ok: true })
+    record({ provider: TTS_PROVIDER, endpoint: TTS_ENDPOINT, model: TTS_MODEL, task: 'tts', ...usageOf(res), latencyMs: Date.now() - t0, ok: true })
     const part = res.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)
     if (!part?.inlineData?.data) throw new Error('No audio in TTS response')
     const bytes = Buffer.from(part.inlineData.data, 'base64')
@@ -50,7 +55,7 @@ export async function tts(text: string, outWav: string, voice = 'Charon', style 
     writeFileSync(outWav, pcmToWav(bytes, rate))
     return bytes.length / 2 / rate
   } catch (err) {
-    record({ provider: 'gemini-studio', endpoint: ENDPOINT, model: TTS_MODEL, task: 'tts', inputTokens: 0, audioTokens: 0, outputTokens: 0, latencyMs: Date.now() - t0, ok: false, error: (err as Error).message.slice(0, 300) })
+    record({ provider: TTS_PROVIDER, endpoint: TTS_ENDPOINT, model: TTS_MODEL, task: 'tts', inputTokens: 0, audioTokens: 0, outputTokens: 0, latencyMs: Date.now() - t0, ok: false, error: (err as Error).message.slice(0, 300) })
     throw err
   }
 }

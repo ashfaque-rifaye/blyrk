@@ -22,7 +22,7 @@ const frames = JSON.parse(readFileSync(join(sessDir, 'frames.json'), 'utf8'))
 const narr = JSON.parse(readFileSync(resolve('assets/narration/durations.json'), 'utf8'))
 const evalRes = JSON.parse(readFileSync(resolve('../server/eval-results.json'), 'utf8'))
 const NARR_TEXT: Record<string, string> = Object.fromEntries(
-  (await import('../server/src/narrate.ts').catch(() => ({ NARRATION: [] as any[] }))).NARRATION?.map((n: any) => [n.id, n.text]) ?? [],
+  (await import('../server/src/narration-script.ts').catch(() => ({ NARRATION: [] as any[] }))).NARRATION?.map((n: any) => [n.id, n.text]) ?? [],
 )
 
 const caps = events.filter(x => x.e.type === 'caption')

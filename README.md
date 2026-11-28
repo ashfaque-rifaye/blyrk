@@ -48,6 +48,17 @@ Full feature list and the 3-minute demo script: [docs/DEMO.md](docs/DEMO.md).
 
 All scenario lines are fictional and written for Blyrk; each is voiced (two speakers, Gemini TTS) and aligned so captions fire with the audio.
 
+### Everything stays in sync
+
+| Surface | What it does |
+|---|---|
+| **G2 glasses** | Captions, signal cards, word triggers, one-tap orders, voice commands |
+| **Even Realities app (phone)** | Companion: live transcript, event audio (the G2 has no speaker), link to the console |
+| **Blyrk Console** (`/console`, any browser, phone or desktop) | Live session, lens mirror, tone, P&L, arm/disarm word triggers, activity, session history; can start a scenario that the glasses pick up |
+| **Telegram** (`@Blyrk_bot`) | Alerts when listening starts, triggers arm, Reflex Guard blocks; trade cards with the quote that caused them; session recap |
+| **Notion** | Playbook page (word triggers in, as plain sentences) and a journal page per session (recap, alpha, triggers, signals, trades with Binance order ids, notes, audit trail, transcript) |
+| **Audit trail** | Append-only, SHA-256 hash-chained log of every decision and who acted (wearer, rule, ai, guard, system); `GET /api/audit`, `/api/audit/verify` |
+
 ### Measured, not guessed
 
 `npm run eval` (server) runs a labeled set through the live model chain:

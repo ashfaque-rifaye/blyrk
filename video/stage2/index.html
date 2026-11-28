@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Unbounded:wght@700;800&display=swap" rel="stylesheet" />
+<style>
+  :root { --cream: #f5f0e7; --cream2: #ebe3d4; --ink: #17201a; --muted: #6c7570; --accent: #0f8a47; --hot: #c4572f; --lens: #3dff7a; --blue: #2f6fd1; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--cream); color: var(--ink); font-family: Inter, sans-serif; }
+  #bg { position: absolute; inset: 0; background:
+        radial-gradient(1100px 700px at var(--bx, 30%) var(--by, 20%), #fffaf2 0%, transparent 60%),
+        radial-gradient(900px 600px at 85% 90%, #e9dcc6 0%, transparent 65%), var(--cream); }
+  #dots { position: absolute; inset: 0; background-image: radial-gradient(rgba(23,32,26,.10) 1.2px, transparent 1.4px); background-size: 22px 22px;
+          mask-image: radial-gradient(ellipse at var(--dx, 70%) var(--dy, 30%), #000 0%, transparent 55%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .5; }
+  canvas#gl { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  canvas#fx { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  .layer { position: absolute; inset: 0; }
+  .abs { position: absolute; }
+  .serif { font-family: 'Instrument Serif', serif; font-weight: 400; letter-spacing: -.01em; }
+  .kw { font-family: 'Instrument Serif', serif; font-size: 150px; line-height: 1; }
+  .kw em { font-style: italic; color: var(--accent); }
+  .hot { color: var(--hot); }
+  .acc { color: var(--accent); }
+  .eyebrow { font: 600 18px Inter; letter-spacing: .32em; text-transform: uppercase; color: var(--muted); }
+  .card { position: absolute; background: rgba(255,255,255,.78); border: 1px solid rgba(23,32,26,.08); border-radius: 22px; padding: 22px 26px;
+          box-shadow: 0 30px 80px rgba(60,45,20,.16), 0 2px 0 rgba(255,255,255,.8) inset; backdrop-filter: blur(8px); }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: #fff; border: 1px solid rgba(23,32,26,.1);
+          font: 600 20px Inter; box-shadow: 0 10px 24px rgba(60,45,20,.12); margin: 6px 8px 6px 0; }
+  .chip.dark { background: #17201a; color: #eaf3ec; border-color: #17201a; }
+  .chip.g { background: #e5f6ec; color: #0b6a36; border-color: #bfe6cf; }
+  .chip.r { background: #fbe9e3; color: #9c3a1b; border-color: #f2c8b9; }
+  /* the flat lens readout, floating out of the glasses */
+  .readout { position: absolute; border-radius: 22px; background: #050806; padding: 14px; box-shadow: 0 40px 90px rgba(10,20,14,.45), 0 0 0 1px rgba(61,255,122,.15); }
+  .readout img { display: block; width: 100%; image-rendering: pixelated; filter: drop-shadow(0 0 6px rgba(61,255,122,.75)); }
+  .readout .lbl { position: absolute; left: 18px; top: -30px; font: 600 14px Inter; letter-spacing: .24em; color: var(--muted); text-transform: uppercase; }
+  /* devices */
+  .laptop { position: absolute; }
+  .laptop .screen { border-radius: 18px 18px 6px 6px; background: #0b0f0d; padding: 14px; box-shadow: 0 40px 100px rgba(40,30,15,.3); }
+  .laptop .screen img { display: block; width: 100%; border-radius: 6px; }
+  .laptop .base { height: 22px; margin: 0 -60px; border-radius: 0 0 22px 22px; background: linear-gradient(#d7d0c3, #b9b1a2); box-shadow: 0 20px 40px rgba(40,30,15,.25); }
+  .phone { position: absolute; border-radius: 54px; background: #101413; padding: 14px; box-shadow: 0 40px 100px rgba(40,30,15,.35), inset 0 0 0 2px #2a302d; }
+  .phone img { display: block; width: 100%; border-radius: 40px; }
+  .phone .notch { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); width: 120px; height: 32px; border-radius: 20px; background: #050706; }
+  /* speaker badge + subtitles */
+  #badge { position: absolute; left: 60px; top: 50px; display: flex; align-items: center; gap: 12px; padding: 13px 22px; border-radius: 999px; font: 700 19px Inter; letter-spacing: .16em; text-transform: uppercase; }
+  #badge.narr { background: #17201a; color: #f5f0e7; }
+  #badge.live { background: #c4572f; color: #fff; }
+  #badge .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+  #badge.live .dot { background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.3); }
+  #sub { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); max-width: 1500px; text-align: center; }
+  #sub.narr span { display: inline; font: 500 32px/1.45 Inter; color: #fff; background: rgba(23,32,26,.86); padding: 8px 18px; border-radius: 12px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  #sub.live { bottom: 60px; }
+  #sub.live .who { font: 700 16px Inter; letter-spacing: .28em; color: #c4572f; text-transform: uppercase; margin-bottom: 10px; }
+  #sub.live .q { font: italic 400 54px/1.2 'Instrument Serif', serif; color: var(--ink); }
+  .wordmark { font: 800 140px Unbounded; letter-spacing: .05em; color: var(--ink); }
+  .metric .n { font: 400 132px/1 'Instrument Serif', serif; }
+  .metric .l { font: 500 22px Inter; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="dots"></div>
+<div class="blob" id="blob1" style="width:520px;height:520px;background:#bfe6cf;left:-120px;top:600px"></div>
+<div class="blob" id="blob2" style="width:420px;height:420px;background:#f2c8b9;right:-80px;top:-80px"></div>
+<canvas id="gl" width="1920" height="1080"></canvas>
+<canvas id="fx" width="1920" height="1080"></canvas>
+<div class="layer" id="ui"></div>
+<div id="badge"><span class="dot"></span><span id="badge-t"></span></div>
+<div id="sub"></div>
+<script type="module" src="stage2.js"></script>
+</body>
+</html>

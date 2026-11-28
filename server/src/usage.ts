@@ -7,7 +7,7 @@ import { config } from './config.js'
 // USD per 1M tokens, paid tier, standard (non-batch). Sources:
 // Anthropic model table (claude-api skill, cached 2026-11-03);
 // Gemini: aistudio.google.com/docs/pricing, read 2026-11-28.
-const PRICES: Record<string, { in: number; audioIn?: number; out: number }> = {
+const PRICES: Record<string, { in: number; audioIn?: number; out: number; perCall?: number }> = {
   'claude-haiku-5-5': { in: 0.1, out: 0.5 },
   'claude-sonnet-5-5': { in: 2.0, out: 10.0 },
   'gemini-2.5-flash-lite': { in: 0.1, audioIn: 0.3, out: 0.4 },
@@ -17,9 +17,11 @@ const PRICES: Record<string, { in: number; audioIn?: number; out: number }> = {
   // Media for the demo video (output = audio / image tokens).
   'gemini-3.8-flash-tts': { in: 0.5, out: 9.0 },
   'gemini-2.5-flash-preview-tts': { in: 0.5, out: 10.0 },
+  'gemini-2.5-flash-tts': { in: 0.5, out: 10.0 },
   'gemini-3.1-flash-tts-preview': { in: 1.0, out: 20.0 },
   'gemini-3.8-flash-lite-tts': { in: 0.5, out: 6.0 },
   'gemini-nano-banana-2.1': { in: 1.5, out: 30.0 },
+  'lyria-002': { in: 0, out: 0, perCall: 0.06 }, // $0.06 per 30 s clip
 }
 
 export interface CallRecord {
@@ -100,7 +102,7 @@ function save() {
 export function priceOf(model: string, input: number, audio: number, output: number) {
   const p = PRICES[model]
   if (!p) return NaN // unknown price: reported, and blocked by assertModelAllowed
-  return ((input - audio) * p.in + audio * (p.audioIn ?? p.in) + output * p.out) / 1e6
+  return (p.perCall ?? 0) + ((input - audio) * p.in + audio * (p.audioIn ?? p.in) + output * p.out) / 1e6
 }
 
 export class BudgetExceeded extends Error {}
