@@ -14,7 +14,8 @@
     "voices": "tsx src/voices.ts",
     "align": "tsx src/align.ts",
     "eval": "tsx src/eval.ts",
-    "narrate": "tsx src/narrate.ts"
+    "narrate": "tsx src/narrate.ts",
+    "check-keys": "tsx src/check-keys.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
