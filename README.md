@@ -64,7 +64,7 @@ npm install -g @evenrealities/evenhub-cli @evenrealities/evenhub-simulator
 cd server
 cp .env.example .env      # fill in the keys you have; everything is optional in demo mode
 npm install
-npm run dev               # http://localhost:8787
+npm run dev               # http://localhost:8790
 
 # Glasses app (second terminal)
 cd app

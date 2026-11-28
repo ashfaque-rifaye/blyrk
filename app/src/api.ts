@@ -1,0 +1,99 @@
+// Talks to the Blyrk server. In dev, Vite proxies /api to it; on a device, set
+// VITE_API_BASE to the server's HTTPS origin (and whitelist it in app.json).
+const BASE: string = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
+
+export type Direction = 'hawkish' | 'dovish' | 'risk_off' | 'risk_on'
+
+export interface SuggestedAction {
+  side: 'BUY' | 'SELL'
+  qty: number
+  label: string
+}
+export interface Signal {
+  id: string
+  at: number
+  direction: Direction
+  strength: 1 | 2 | 3
+  headline: string
+  quote: string
+  why: string
+  priceAtSignal: number
+  action: SuggestedAction | null
+}
+export interface Trade {
+  id: string
+  side: 'BUY' | 'SELL'
+  qty: number
+  price: number
+  venue: 'binance-testnet' | 'paper'
+  orderId?: string
+  reason: string
+  at: number
+}
+export interface Snapshot {
+  status: 'idle' | 'live' | 'ended'
+  source: 'demo' | 'mic'
+  eventName: string
+  clock: number
+  replay: boolean
+  symbol: string
+  price: number
+  changePct: number
+  position: { qty: number; entry: number }
+  pnl: number
+  captions: { who: string; text: string; at: number }[]
+  integrations: Record<string, boolean>
+}
+
+export type ServerEvent =
+  | { type: 'snapshot'; snapshot: Snapshot }
+  | { type: 'caption'; who: string; text: string; at: number }
+  | { type: 'signal'; signal: Signal }
+  | { type: 'trade'; trade: Trade; telegram: boolean }
+  | { type: 'note'; text: string; at: number }
+  | { type: 'command'; transcript: string; action: SuggestedAction | null; note: string | null; message: string }
+  | { type: 'recap'; lines: string[]; notionUrl: string | null; telegram: boolean }
+  | { type: 'toast'; text: string }
+
+export function connect(onEvent: (e: ServerEvent) => void, onStatus: (up: boolean) => void) {
+  let es: EventSource | null = null
+  const open = () => {
+    es = new EventSource(`${BASE}/api/stream`)
+    es.onopen = () => onStatus(true)
+    es.onmessage = m => {
+      try {
+        onEvent(JSON.parse(m.data))
+      } catch {
+        /* ignore malformed */
+      }
+    }
+    es.onerror = () => {
+      onStatus(false)
+      es?.close()
+      setTimeout(open, 2000) // reconnect (e.g. after Android suspends the WebView)
+    }
+  }
+  open()
+}
+
+async function post<T = any>(path: string, body?: unknown, raw?: Uint8Array): Promise<T> {
+  const r = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' },
+    body: raw ? new Blob([raw as BlobPart]) : JSON.stringify(body ?? {}),
+  })
+  const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }))
+  if (!j.ok) throw new Error(j.error ?? 'Request failed')
+  return j
+}
+
+export const api = {
+  warm: () => post<{ snapshot: Snapshot }>('/api/warm'),
+  start: (source: 'demo' | 'mic') => post<{ snapshot: Snapshot }>('/api/session/start', { source }),
+  end: () => post('/api/session/end'),
+  executeSignal: (id: string) => post<{ trade: Trade }>(`/api/signal/${id}/execute`),
+  order: (a: SuggestedAction) => post<{ trade: Trade }>('/api/order', a),
+  undo: (id: string) => post<{ trade: Trade }>(`/api/trade/${id}/undo`),
+  audio: (pcm: Uint8Array, mode: 'listen' | 'command' | 'note') =>
+    post<{ text: string; skipped?: string }>(`/api/audio?mode=${mode}`, undefined, pcm),
+}
