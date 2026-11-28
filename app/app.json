@@ -5,6 +5,11 @@
   "version": "0.1.0",
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
-  "permissions": [],
+  "permissions": [
+    {
+      "name": "g2-microphone",
+      "desc": "Live captions of the market event you are listening to, and hold-to-talk voice orders and notes."
+    }
+  ],
   "supported_languages": ["en"]
 }
