@@ -98,7 +98,8 @@ voScene('earn4', 'pov', { ...cafe, sess: { sc: 'earnings', a: eTrades[1].t - 2.2
 voScene('earn5', 'pov', { ...cafe, sess: { sc: 'earnings', a: eRecap + 0.5, b: eRecap + 7 } })
 voScene('analytics', 'analytics', { sess: { sc: 'earnings', a: E.off + 2, b: eRecap + 10 } })
 const street = { bg: 'pov-street', story: 'repo' }
-voScene('repo1', 'pov', { ...street, sess: { sc: 'repo', a: rArmed - 3.8, b: rArmed - 0.3 } })
+// (the lens before arming still shows the previous session's recap, so open on the event picker instead)
+voScene('repo1', 'pov', { ...street, sess: { sc: 'repo', a: rArmed + 3.8, b: rArmed + 8.8 } })
 voScene('cmd2', 'pov', { ...street, sess: { sc: 'repo', a: rArmed - 0.4, b: rArmed + 2.8 } }, { lead: 0.15 })
 liveScene('live-r1', 'repo', [1], 'GOVERNOR · CENTRAL BANK POLICY STATEMENT', street)
 voScene('repo2', 'pov', { ...street, sess: { sc: 'repo', a: rTrades[0].t - 1.5, b: rTrades[0].t + 3.5 } })

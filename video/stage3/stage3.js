@@ -208,15 +208,15 @@ function drawIntro(t, sc) {
     img(D.market[i])
     set($('mk' + i), mkO * 0.85, `translate(${x}px, ${y}px) rotateY(-28deg) rotateX(6deg) scale(.95)`)
   }
-  set($('iquote'), win(t, tw(sc, 'one sentence') - 0.1, tSo - 0.2), `translateY(${(1 - easeOut((t - tw(sc, 'one sentence')) / 0.5)) * 30}px)`)
-  set($('istamp'), win(t, tw(sc, 'priced in') - 0.15, tSo - 0.2, 0.2), `scale(${1 + 0.4 * (1 - easeOut((t - tw(sc, 'priced in') + 0.15) / 0.25))})`)
+  set($('iquote'), win(t, tw(sc, 'one sentence') - 0.1, tSo + 0.7), `translateY(${(1 - easeOut((t - tw(sc, 'one sentence')) / 0.5)) * 30}px)`)
+  set($('istamp'), win(t, tw(sc, 'priced in') - 0.35, tSo + 0.7, 0.2), `scale(${1 + 0.4 * (1 - easeOut((t - tw(sc, 'priced in') + 0.15) / 0.25))})`)
   // glasses, then the logo
   img(D.img.glasses)
-  set($('iglass'), win(t, tSo - 0.2, tLogo + 0.2, 0.5), `scale(${1.02 + 0.06 * clamp((t - tSo) / 3)})`)
+  set($('iglass'), win(t, tSo + 0.5, tLogo + 0.2, 0.5), `scale(${1.02 + 0.06 * clamp((t - tSo) / 3)})`)
   $('iglass').style.filter = `brightness(${0.75 + 0.25 * Math.sin((t - tSo) * 3) ** 2})`
   set($('ilogo'), ramp(t, tLogo - 0.05, 0.25), `scale(${1 + 0.25 * (1 - easeOut((t - tLogo) / 0.35))})`)
   set($('itag'), ramp(t, tLogo + 0.6, 0.4))
-  $('flash').style.opacity = 0.55 * (1 - clamp((t - tLogo) / 0.35)) * (t >= tLogo ? 1 : 0)
+  $('flash').style.opacity = 0.32 * (1 - clamp((t - tLogo) / 0.25)) * (t >= tLogo ? 1 : 0)
 }
 
 function drawWhat(t, sc) {
@@ -312,7 +312,7 @@ function drawSync(t, sc) {
   $('syi-lens').style.imageRendering = 'pixelated'
   $('sy-lens').style.background = '#000'
   const order = ['companion', 'desk', 'telegram', 'notion', 'audit']
-  const at = [s[1]?.at, s[2]?.at, s[3]?.at, s[4]?.at, s[5]?.at].map((x, i) => x ?? sc.start + 1 + i * 2.5)
+  const at = [sc.start + 0.25, s[2]?.at, s[3]?.at, s[4]?.at, s[5]?.at].map((x, i) => x ?? sc.start + 1 + i * 2.5)
   const tAll = s[6]?.at ?? sc.end - 3
   const solo = { phone: [700, 120, 520, 860], wide: [260, 130, 1400, 875], card: [560, 130, 800, 820] }
   const kind = { companion: 'phone', desk: 'wide', telegram: 'card', notion: 'card', audit: 'phone' }
@@ -368,7 +368,7 @@ function drawOutro(t, sc) {
   set($('otag1'), ramp(t, tL1 - 0.1, 0.35))
   set($('otag2'), ramp(t, tL2 - 0.1, 0.35))
   set($('ourl'), ramp(t, tL2 + 1.2, 0.5))
-  $('flash').style.opacity = 0.5 * (1 - clamp((t - tB) / 0.35)) * (t >= tB ? 1 : 0)
+  $('flash').style.opacity = 0.3 * (1 - clamp((t - tB) / 0.25)) * (t >= tB ? 1 : 0)
 }
 
 // ------------------------------------------------------------ overlays
