@@ -159,6 +159,7 @@ export function signal(s: Snapshot, sig: Signal, secondsLeft: number, autoLeft: 
 }
 
 export function sending(s: Snapshot, a: SuggestedAction): Frame {
+  if (a.inst) return { hdrL: '... SENDING', hdrR: 'PAPER BROKER', body: `${a.label}\n\nOrder to the paper broker at a fresh price...`, foot: '' }
   return {
     hdrL: '... SENDING',
     hdrR: priceTag(s),

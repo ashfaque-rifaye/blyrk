@@ -34,7 +34,7 @@ function at(list, t) {
 }
 const sessT = (t, sc) => sc.sess.a + clamp((t - sc.start) / (sc.end - sc.start)) * (sc.sess.b - sc.sess.a)
 const lensSrc = (sc, st) => { const s = D.sessions[sc]; return s.base + 'frames/' + at(s.frames, st).file }
-const surfSrc = (sc, name, st) => { const s = D.sessions[sc]; return s.base + name + '/' + at(s.surfaces[name], st).file }
+const surfSrc = (sc, name, st) => { const s = D.sessions[sc]; return s.base + name + (sc === 'earnings' ? D.surfSuffix ?? '' : '') + '/' + at(s.surfaces[name], st).file }
 function setImg(el, src) { const i = img(src); if (el.getAttribute('src') !== src) el.setAttribute('src', src); return i }
 
 // When in the voice-over a phrase is spoken (character-proportional estimate).

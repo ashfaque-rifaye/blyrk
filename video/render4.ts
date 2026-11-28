@@ -14,6 +14,9 @@ const args = process.argv.slice(2)
 const FPS = Number(args[args.indexOf('--fps') + 1] || 0) || 30
 const previewAt = args.includes('--preview') ? args[args.indexOf('--preview') + 1].split(',').map(Number) : null
 const mixOnly = args.includes('--mix-only')
+// --4k: render at 2x pixel density (3840x2160) from the AI-upscaled assets, encode on the GPU (NVENC).
+const K4 = args.includes('--4k')
+const up = (hi: string, lo: string) => (K4 && existsSync(resolve(hi.replace('../', '')))) ? hi : lo
 const OUT = resolve('out')
 mkdirSync(OUT, { recursive: true })
 const ffprobe = (f: string) => Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout)
@@ -155,9 +158,11 @@ const DATA = {
   trigCapT: (ev(E, 'signal').find(x => x.e.signal.trigger)?.t ?? 30) + 1.2,
   fomcQuote: 'A further reduction in December is not a foregone conclusion.',
   sessions: Object.fromEntries(Object.entries(S).map(([k, s]) => [k, { frames: s.frames, surfaces: s.surfaces, base: s.base, lens: lensEvents(s) }])),
-  img: { cafe: '../assets/pov/pov-cafe.png', street: '../assets/pov/pov-street.png', office: '../assets/pov/pov-office.png', maya: '../assets/pov/maya.png', ring: '../assets/pov/ring.png', glasses: '../assets/pov/glasses.png', icon: '../../brand/blyrk-icon-512.png' },
+  img: Object.fromEntries(Object.entries({ cafe: 'pov-cafe', street: 'pov-street', office: 'pov-office', maya: 'maya', ring: 'ring', glasses: 'glasses' }).map(([k, f]) => [k, up(`../assets/pov4k/${f}.jpg`, `../assets/pov/${f}.png`)]).concat([['icon', K4 ? '../../brand/blyrk-icon-1024.png' : '../../brand/blyrk-icon-512.png']])),
   market: ['tradingview', 'yahoo-markets', 'cnn-markets', 'cnn-feargreed'].map(n => `../assets/market/${n}.png`),
-  screens: { telegram: '../assets/screens/telegram.png', notion: '../assets/screens/notion2.png' },
+  screens: { telegram: up('../assets/screens4k/telegram.png', '../assets/screens/telegram.png'), notion: up('../assets/screens4k/notion2.png', '../assets/screens/notion2.png') },
+  // AI-upscaled console / phone captures live next to the originals as <name>-2x/
+  surfSuffix: K4 ? '-2x' : '',
   words: [...S.earnings.lines, ...S.fomc.lines, ...S.repo.lines].map(l => l.text),
   stats: {
     latency: (evalRes.medianLatencyMs / 1000).toFixed(1), signals: evalRes.signalAccuracy, triggers: evalRes.triggerAccuracy,
@@ -167,13 +172,13 @@ const DATA = {
 }
 
 // ---- frames ----------------------------------------------------------------
-const silent = join(OUT, 'film4-silent.mp4')
+const silent = join(OUT, K4 ? 'film4k-silent.mp4' : 'film4-silent.mp4')
 if (!mixOnly) {
   const browser = await puppeteer.launch({ executablePath: BROWSER, headless: true, args: ['--hide-scrollbars', '--allow-file-access-from-files', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] })
   const page = await browser.newPage()
   page.on('pageerror', e => console.log('pageerror:', e.message))
   page.on('console', m => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 200)) })
-  await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 })
+  await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: K4 ? 2 : 1 })
   await page.goto(pathToFileURL(resolve('stage4/index.html')).href, { waitUntil: 'networkidle0' })
   await page.evaluate(d => ((window as any).DATA = d), DATA)
   await page.waitForFunction(() => (window as any).stageReady === true, { timeout: 30000 })
@@ -187,7 +192,9 @@ if (!mixOnly) {
     console.log('previews written')
     process.exit(0)
   }
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', silent], { stdio: ['pipe', 'inherit', 'inherit'] })
+  // (NVENC needs NVIDIA driver 610+ with this ffmpeg build, so 4K encodes with x264; frames still render on the GPU.)
+  const enc = K4 ? ['-c:v', 'libx264', '-preset', 'faster', '-crf', '17', '-profile:v', 'high', '-level', '5.2'] : ['-c:v', 'libx264', '-preset', 'medium', '-crf', '17']
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-', ...enc, '-pix_fmt', 'yuv420p', silent], { stdio: ['pipe', 'inherit', 'inherit'] })
   const n = Math.ceil(TOTAL * FPS)
   const t0 = Date.now()
   for (let i = 0; i < n; i++) {
@@ -262,6 +269,6 @@ for (const sc of timeline) {
 }
 filters.push(`${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=longest,atrim=0:${TOTAL.toFixed(2)},loudnorm=I=-15:TP=-1.5:LRA=11,aresample=48000[aout]`)
 writeFileSync(join(OUT, 'mix4.txt'), filters.join(';\n'))
-const final = join(OUT, 'blyrk-film-v4.mp4')
+const final = join(OUT, K4 ? 'blyrk-film-v4-4k.mp4' : 'blyrk-film-v4.mp4')
 const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, ...inputs, '-/filter_complex', join(OUT, 'mix4.txt'), '-map', '0:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', final], { stdio: 'inherit' })
 console.log(r.status === 0 ? `wrote ${final} (${TOTAL.toFixed(1)}s)` : 'audio mix failed')
