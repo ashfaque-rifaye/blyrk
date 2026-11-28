@@ -1,48 +1,76 @@
-# Blyrk: DoraHacks submission text
+# Blyrk: DoraHacks build submission
 
-**Name:** Blyrk
-**Tagline:** Limit orders fire on price. Blyrk fires on words.
-**Track:** Exchanges & Stocks (Binance). Also eligible for *Best Telegram integration*.
-**Repo:** https://github.com/ashfaque-rifaye/blyrk
-**Demo video:** _link_
+Field by field, in the order of the "Create a new Build" form.
 
-## The problem
+| Field | Value |
+|---|---|
+| **Logo** | `brand/blyrk-icon-1024.png` (upload; square, works at small sizes) |
+| **Name of your Build** | Blyrk |
+| **Brief description** | Live captions that can trade. Even G2 glasses listen to earnings calls and central-bank pressers, and act the moment the words are said. |
+| **Tags** | Even Realities, Smart Glasses, Trading, Exchanges & Stocks, AI, Claude, Gemini, Binance, Telegram, Notion |
+| **Team Info** | Ashfaque Rifaye (solo) |
+| **Website** | (leave empty, or the repo URL; the console is not deployed publicly because it can place testnet orders) |
+| **GitHub Repo** | https://github.com/ashfaque-rifaye/blyrk |
+| **Video** | YouTube link (upload `video/out/blyrk-film-v4-4k.mp4` as Unlisted or Public; 2:59, 4K) |
+| **X / LinkedIn** | optional, your own profiles |
+| **Contact Info** | your email / Telegram (visible only to organizers) |
+| **Track** (if asked) | Exchanges & Stocks. Also eligible for Best Telegram integration. |
 
-Markets move on words. "Not a foregone conclusion." Seven words from a central bank chair, and Bitcoin slides 1.4%. Traders hear it at the same moment as everyone else, but then they have to find the headline, unlock the phone, open the exchange, find the ticker and size the order. By then the move is gone. Most people who hold crypto or stocks have a day job: they can't stare at a stream, a chart and an order ticket at the same time.
+---
 
-## Who it's for
+## Description (paste into the editor)
 
-People with a position and a life: the product designer in a café when her chipmaker's earnings call starts, the commuter in Mumbai during a repo rate decision, the founder in a meeting during a Fed press conference, the trader whose desk shares calls as Telegram voice notes.
+**Limit orders fire on price. Blyrk fires on words.**
 
-## How it works
+Blyrk is a trading co-pilot for **Even Realities G2** glasses and the **R1 ring**. It captions the market event you are listening to, right on the lens, and when someone says something that moves your position, it shows the exact quote, the move since it was said, and one action. It can also pull up a live read on any US stock and take a voice order on stocks, shorts, options and futures. Everything syncs to your phone, a web console, Telegram and Notion, with a tamper-evident audit trail.
 
-1. **Listen.** The G2 microphone (or a replay, or your desk's Telegram voice notes) becomes live captions on the lens. Gemini on Vertex AI does the speech-to-text.
-2. **Understand.** Claude Haiku reads every line in context: is this market-moving, which way, and does it satisfy one of your **word triggers**? It matches meaning, not keywords ("a December cut is not a foregone conclusion" fires "if the chair rules out a December cut").
-3. **Act.** The lens shows the exact quote, the move since the quote and the impact on *your* position, plus one action. Tap to execute, swipe to skip. A word trigger auto-executes after a 3-second, swipe-to-cancel countdown. Everything works from the **R1 ring** (press, swipe, hold to talk, double press). Before any order, **Reflex Guard** checks size, pace, stale-quote drift and the session loss limit. Crypto orders go to **Binance Spot Testnet**; stocks go to a built-in paper broker.
-4. **Sync everywhere.** The glasses, the Even Realities app on the phone, the web **Blyrk Console** (live session, triggers, activity) and **Telegram** (alerts and trade cards with the quote that caused them) all stay in sync. Each session is written to **Notion**: recap, Blyrk Alpha, triggers, signals, trades with order ids, voice notes, transcript, and a **tamper-evident audit trail** (SHA-256 hash chain) recording who acted: the wearer, a rule, the AI, the guard, or the system.
+### The problem
 
-## What makes it different
+Markets move on words. One earnings call is about nine thousand words; one sentence in it ("we are lowering guidance") reprices the stock in seconds. People who hold positions have day jobs: by the time they unlock a phone, find the headline, open the broker and size the order, the move is priced in. Glasses are the only screen that is already in front of your eyes when the words are spoken.
 
-- **Word triggers ("say-if orders")**: arm by voice ("if they say the labor market is weakening, sell a quarter") or keep them in a Notion playbook.
-- **Read and write in one glance**: one card, one tap. Hold to speak orders, notes or new triggers.
-- **Blyrk Alpha and analytics**: every session is scored against simply holding and against following every signal; each call gets its latency, the move 10 s and 30 s later, right or wrong, and the edge it earned.
-- **Ticker lens + derivatives by voice**: "Analyze Nvidia" puts real intraday data on the lens (chart with VWAP, RSI, trend, levels, volume, live volatility, a one-line read); then "buy two Nvidia puts, one forty five strike, next Friday" or "short one micro Nasdaq future" is priced from live data, shows cost and max loss, passes Reflex Guard and fills on the paper broker with one press of the ring.
-- **Stocks, macro and crypto**: a Q4 earnings call with a guidance cut (in the demo, two word triggers sold into the drop and finished $73.50 ahead of holding on 60 shares), a repo rate decision, Fed and CPI pressers, a core devs call, desk voice notes.
-- **Measured**: 22/24 market-moving lines and 10/10 trigger paraphrases on a labeled set; median 1.4 s from quote to verdict; about $0.002 of AI per session, with per-call cost metering and a hard budget.
-- **Six real-time scenarios** (Q4 earnings call, repo rate decision, FOMC presser, CPI print, Ethereum core devs call, desk voice notes on Telegram), each voiced and aligned to the captions, plus live microphone mode. A guided tour coaches first-time users on the lens.
+### How it works
 
-## Safety
+1. **Listen.** The G2 microphone (or a replay, or your desk's Telegram voice notes) becomes live captions on the lens. Gemini 2.5 Flash-Lite on Vertex AI does speech to text.
+2. **Understand.** Claude Haiku 5.5 reads every line in context: is it market-moving, which way, how strong, and does it satisfy one of your **word triggers**? It matches meaning, not keywords ("we are lowering first quarter guidance" fires "if they cut guidance").
+3. **Decide in code.** A deterministic rules engine sizes every order; the model only labels words. **Reflex Guard** checks size, pace, stale-quote drift, defined risk and the session loss limit before anything is sent.
+4. **Act.** Crypto orders go to **Binance Spot Testnet** (signed orders, real order ids). Stocks, shorts, options and futures go to a built-in paper broker priced from live market data. A word trigger auto-executes after a 3-second, swipe-to-cancel countdown; anything else is one press of the ring.
+5. **Sync everywhere.** Glasses, the Blyrk page in the Even Realities phone app, the web **Blyrk Console**, **Telegram** (alerts and trade cards with the quote that caused them) and a **Notion** journal per session, plus an append-only **SHA-256 hash-chained audit trail** of who acted: the wearer, a rule, the AI, the guard, or the system.
 
-Testnet only. Claude labels what was said; a deterministic rules engine sizes every suggestion; nothing executes without a tap or a rule the wearer armed; every order passes Reflex Guard and has a 5-second undo; every action is in the audit trail. No financial advice. API keys live only on the server.
+### Key features
 
-## Built with
+- **Word triggers ("say-if orders").** Arm by voice ("if they mention negative cash flow or drawing on credit, sell another quarter") or keep them as plain sentences in a Notion playbook.
+- **Ticker lens.** "Analyze Nvidia" puts real intraday data on the lens: a chart with VWAP (drawn as an image on the 576x288 display), RSI, trend, support and resistance, volume vs. average, live volatility, and a one-line read that describes the numbers and never recommends a trade.
+- **Derivatives by voice.** "Buy two Nvidia puts, one forty five strike, expiring next Friday" is priced with Black-Scholes on live realized volatility; the lens shows cost and **max loss** before you confirm. "Short one micro Nasdaq future" uses the live front-month price. Naked short options are blocked; futures are micro contracts only.
+- **R1 ring control.** Press to act, swipe to skip or cancel, hold to talk, double press to end and journal the session.
+- **Session analytics.** Every call Blyrk made with its latency, the move 10 s and 30 s later, right or wrong, the edge acting on it earned, hit rate, and the result vs. simply holding.
+- **Six real-time scenarios**, voiced and aligned to the captions: Q4 earnings call with a guidance cut, repo rate decision, Fed press conference, CPI print, Ethereum core devs call, desk voice notes on Telegram. Plus live microphone mode and a guided tour on the lens.
 
-Even Hub SDK 0.0.16 (text, list and image containers, contextual menu, long press, G2 microphone) · TypeScript · Node · Claude Haiku 5.5 · Gemini 2.5/3.5 Flash-Lite (Vertex AI, AI Studio) · Gemini TTS · Lyria (film score) · Binance Spot Testnet · Telegram Bot API · Notion API · three.js (film).
+### Results from the demo sessions (real captures, not mock-ups)
 
-## Feature requests for the API teams (optional, up to 5)
+- **Q4 earnings call (stock, paper broker):** two word triggers sold 30 and 8 shares into the guidance cut and the cash-flow warning, with no taps: **+$73.50 vs. holding** on a 60-share position.
+- **Repo rate decision (₹, paper broker):** the trigger Maya spoke bought 100 shares seconds after the cut: **+₹4,972 vs. holding**.
+- **Fed press conference (BTC, Binance Spot Testnet):** orders #18664399, #18664459, #18664523.
+- **Ticker lens (real NVDA data, close 11/27):** BUY 2 NVDA 145P 12/04 @ $5.71 (max loss $1,142); SHORT 1 MNQ Dec @ 26,765.
+- **Measured** (`npm run eval`): 22/24 market-moving lines caught, 10/10 trigger paraphrases (including 4 must-not-fire), median 1.4 s from quote to verdict (p90 2.0 s), about $0.002 of AI per session with per-call cost metering and a hard budget.
+
+### Tech stack
+
+Even Hub SDK 0.0.16 (text, list and image containers, contextual menu, long press, G2 microphone) · TypeScript · Vite · Node · Express · Server-Sent Events · Claude Haiku 5.5 (structured output) · Gemini 2.5 / 3.5 Flash-Lite (Vertex AI, AI Studio) · Gemini TTS and Lyria (film only) · Binance Spot Testnet · Yahoo Finance chart API (market data) · Telegram Bot API · Notion API · puppeteer + ffmpeg + three.js (film) · Real-ESRGAN on the local GPU (film upscale).
+
+### Safety
+
+Testnet and paper only; no user funds are held. Claude labels what was said; code sizes every order; nothing executes without a tap or a rule the wearer armed; Reflex Guard checks every order; every action is in the audit trail. Market reads describe numbers and never recommend trades. API keys live only on the server. All event speakers, companies (Northwind Semiconductor, Kestrel Housing Finance) and officials in the scenarios are fictional; the NVDA and Nasdaq futures data is real.
+
+### Hackathon requirements
+
+- Public repo with setup instructions: https://github.com/ashfaque-rifaye/blyrk (README: run in the Even Hub simulator with zero keys; add keys to light up each integration).
+- Demo video: 2:59, recorded from the Even Hub simulator and real sessions.
+- Built during the hackathon (Nov 23 to 29, 2026); the app was scaffolded from Even Realities' `evenhub-templates/minimal`.
+
+### Feature requests for the API teams
 
 1. **Even Hub: background notifications for plugins.** Plugins are foreground-only, so a fired word trigger can't alert the wearer once they leave the app; Blyrk routes alerts through Telegram instead.
-2. **Even Hub: an audio output channel** (to the phone speaker or earbuds) so a plugin can play a short cue when a trigger fires.
-3. **Even Hub: word-level timestamps and voice activity detection from the G2 mic stream**, to cut speech-to-text latency and cost.
+2. **Even Hub: larger image containers** (today 288x144 max), so charts can span the full 576 px width without splitting.
+3. **Even Hub: word-level timestamps and voice activity detection on the G2 mic stream**, to cut speech-to-text latency and cost.
 4. **Binance: a market-data replay or sandbox clock on Spot Testnet**, so event-driven strategies can be tested against a past price path.
-5. **Telegram Bot API: read access to a bot's own sent messages** (history), so apps can render a trade log without storing it separately.
+5. **Telegram Bot API: read access to a bot's own sent messages**, so apps can render a trade log without storing it separately.
