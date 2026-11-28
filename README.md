@@ -1,3 +1,4 @@
+<p align="center"><img src="brand/blyrk-icon-192.png" alt="Blyrk icon" width="96" /></p>
 <p align="center"><img src="brand/blyrk-logo-dark.png" alt="Blyrk" width="720" /></p>
 
 # Blyrk
