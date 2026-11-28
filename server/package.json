@@ -6,10 +6,14 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "usage": "tsx src/usage-report.ts",
+    "usage:google": "tsx src/google-usage.ts",
+    "selftest": "tsx src/selftest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@google/genai": "^3.6.1",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",

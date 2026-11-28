@@ -1,10 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk'
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
 import { z } from 'zod'
-import { config, has } from './config.js'
 import type { Direction } from './bus.js'
-
-const client = has.claude() ? new Anthropic({ apiKey: config.anthropicKey }) : null
+import { generateStructured } from './llm.js'
 
 // ---------------------------------------------------------------------------
 // 1. Market-signal detection on live captions
@@ -14,8 +10,12 @@ const SignalSchema = z.object({
   is_signal: z.boolean().describe('true only if the NEWEST line is market-moving on its own'),
   direction: z.enum(['hawkish', 'dovish', 'risk_off', 'risk_on']),
   strength: z.number().int().min(1).max(3).describe('1 = mild, 2 = clear, 3 = major surprise'),
-  headline: z.string().describe('<= 26 characters, plain ASCII, e.g. "No December cut"'),
-  quote: z.string().describe('the exact market-moving words from the newest line, <= 70 characters'),
+  headline: z
+    .string()
+    .describe('2-4 word news headline, plain ASCII, <= 24 characters, grammatical. Examples: "No December cut", "QT ends Dec 1", "Guidance raised"'),
+  quote: z
+    .string()
+    .describe('the shortest verbatim phrase from the newest line that carries the news, <= 60 characters, complete words, no trailing fragment'),
   why: z.string().describe('<= 60 characters: why this moves risk assets'),
 })
 
@@ -41,39 +41,25 @@ export async function detectSignal(
   newest: string,
   alreadyFlagged: string[],
 ): Promise<Detected | null> {
-  if (!client) return heuristicSignal(newest)
-  try {
-    const response = await client.beta.messages.parse({
-      model: config.claudeModel,
-      max_tokens: 2000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: betaZodOutputFormat(SignalSchema) },
-      system: SIGNAL_SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            `Context (older lines):\n${context.slice(-6).join('\n') || '(none)'}`,
-            `Already flagged: ${alreadyFlagged.join(' | ') || '(none)'}`,
-            `NEWEST line:\n${newest}`,
-          ].join('\n\n'),
-        },
-      ],
-    })
-    if (response.stop_reason === 'refusal') return null
-    const out = response.parsed_output
-    if (!out || !out.is_signal) return null
-    return {
-      direction: out.direction,
-      strength: Math.min(3, Math.max(1, out.strength)) as 1 | 2 | 3,
-      headline: ascii(out.headline).slice(0, 26),
-      quote: ascii(out.quote).slice(0, 70),
-      why: ascii(out.why).slice(0, 60),
-    }
-  } catch (err) {
-    console.warn('[analyst] Claude signal call failed, using heuristic:', errMsg(err))
-    return heuristicSignal(newest)
+  const out = await generateStructured({
+    task: 'signal',
+    system: SIGNAL_SYSTEM,
+    user: [
+      `Context (older lines):\n${context.slice(-6).join('\n') || '(none)'}`,
+      `Already flagged: ${alreadyFlagged.join(' | ') || '(none)'}`,
+      `NEWEST line:\n${newest}`,
+    ].join('\n\n'),
+    schema: SignalSchema,
+    maxTokens: 1200,
+  })
+  if (out === null) return heuristicSignal(newest) // every model failed or budget reached
+  if (!out.is_signal) return null
+  return {
+    direction: out.direction,
+    strength: Math.min(3, Math.max(1, out.strength)) as 1 | 2 | 3,
+    headline: ascii(out.headline).slice(0, 26),
+    quote: ascii(out.quote).slice(0, 70),
+    why: ascii(out.why).slice(0, 60),
   }
 }
 
@@ -120,25 +106,17 @@ const CommandSchema = z.object({
 export type Command = z.infer<typeof CommandSchema>
 
 export async function parseCommand(transcript: string, positionQty: number): Promise<Command> {
-  if (!client) return heuristicCommand(transcript)
-  try {
-    const response = await client.beta.messages.parse({
-      model: config.claudeModel,
-      max_tokens: 1500,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: betaZodOutputFormat(CommandSchema) },
-      system:
-        'You turn a short spoken command from a trader wearing smart glasses into a structured action. ' +
-        'Fractions: "half" = 0.5, "a quarter" = 0.25, "all" = 1. "Flatten" / "close it" = flatten. ' +
-        'Anything that is a thought or observation rather than an order is intent=note. If unclear, intent=none.',
-      messages: [{ role: 'user', content: `Open position: ${positionQty} BTC long.\nSpoken: "${transcript}"` }],
-    })
-    return response.parsed_output ?? heuristicCommand(transcript)
-  } catch (err) {
-    console.warn('[analyst] Claude command call failed, using heuristic:', errMsg(err))
-    return heuristicCommand(transcript)
-  }
+  const out = await generateStructured({
+    task: 'command',
+    system:
+      'You turn a short spoken command from a trader wearing smart glasses into a structured action. ' +
+      'Fractions: "half" = 0.5, "a quarter" = 0.25, "all" = 1. "Flatten" / "close it" = flatten. ' +
+      'Anything that is a thought or observation rather than an order is intent=note. If unclear, intent=none.',
+    user: `Open position: ${positionQty} BTC long.\nSpoken: "${transcript}"`,
+    schema: CommandSchema,
+    maxTokens: 800,
+  })
+  return out ?? heuristicCommand(transcript)
 }
 
 export function heuristicCommand(t: string): Command {
@@ -162,24 +140,16 @@ const RecapSchema = z.object({
 })
 
 export async function recap(timeline: string): Promise<string[] | null> {
-  if (!client) return null
-  try {
-    const response = await client.beta.messages.parse({
-      model: config.claudeModel,
-      max_tokens: 3000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: betaZodOutputFormat(RecapSchema) },
-      system:
-        'Write a trader\'s post-session recap from this timeline: what was said that mattered, what the trader did, and one lesson. ' +
-        'Factual, terse, no financial advice.',
-      messages: [{ role: 'user', content: timeline }],
-    })
-    return response.parsed_output?.bullets.slice(0, 3) ?? null
-  } catch (err) {
-    console.warn('[analyst] Claude recap failed:', errMsg(err))
-    return null
-  }
+  const out = await generateStructured({
+    task: 'recap',
+    system:
+      "Write a trader's post-session recap from this timeline: what was said that mattered, what the trader did, and one lesson. " +
+      'Factual, terse, no financial advice.',
+    user: timeline,
+    schema: RecapSchema,
+    maxTokens: 1500,
+  })
+  return out?.bullets.slice(0, 3) ?? null
 }
 
 // ---------------------------------------------------------------------------
@@ -194,7 +164,3 @@ export function ascii(s: string) {
     .replace(/[^\x20-\x7E·▲▼●○■□]/g, '')
 }
 
-function errMsg(err: unknown) {
-  if (err instanceof Anthropic.APIError) return `${err.status} ${err.message}`
-  return err instanceof Error ? err.message : String(err)
-}

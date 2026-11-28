@@ -68,6 +68,8 @@ class Session {
       captions: this.captions.slice(-4),
       integrations: {
         claude: has.claude(),
+        geminiStudio: has.geminiStudio(),
+        geminiVertex: has.geminiVertex(),
         stt: has.stt(),
         binance: has.binance(),
         telegram: has.telegram(),
@@ -376,7 +378,7 @@ class Session {
 
     const executed = this.trades.filter(t => !t.reason.startsWith('Undo'))
     const statLines = [
-      `${this.signals.length} signals · ${executed.length} trades`,
+      `${plural(this.signals.length, 'signal')} · ${plural(executed.length, 'trade')}`,
       `P&L ${usd(this.pnl)} · pos ${this.position.qty}`,
     ]
     const timeline = [
@@ -433,6 +435,8 @@ class Session {
     emit({ type: 'recap', lines: [...statLines, ...bullets.map(b => ascii(b))], notionUrl, telegram })
   }
 }
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
 export function fmtClock(sec: number) {
   const m = Math.floor(sec / 60)

@@ -1,4 +1,4 @@
-import { config, has } from './config.js'
+import { transcribeAudio } from './llm.js'
 
 /** Wrap raw PCM (16 kHz, s16le, mono) from the G2 mic in a WAV container. */
 export function pcmToWav(pcm: Buffer, sampleRate = 16000): Buffer {
@@ -19,7 +19,7 @@ export function pcmToWav(pcm: Buffer, sampleRate = 16000): Buffer {
   return Buffer.concat([header, pcm])
 }
 
-/** Root-mean-square level of s16le PCM, 0..1. Used to skip silent chunks. */
+/** Root-mean-square level of s16le PCM, 0..1. Used to skip silent chunks (no model call, no cost). */
 export function pcmLevel(pcm: Buffer): number {
   const n = Math.floor(pcm.length / 2)
   if (!n) return 0
@@ -31,27 +31,12 @@ export function pcmLevel(pcm: Buffer): number {
   return Math.sqrt(sum / n)
 }
 
-/** Transcribe audio via an OpenAI-compatible /audio/transcriptions endpoint (Groq, OpenAI, ...). */
-export async function transcribe(audio: Buffer, filename: string, mime: string, prompt?: string): Promise<string> {
-  if (!has.stt()) throw new Error('Speech-to-text not configured (STT_API_KEY)')
-  const form = new FormData()
-  form.append('file', new Blob([new Uint8Array(audio)], { type: mime }), filename)
-  form.append('model', config.sttModel)
-  form.append('language', 'en')
-  form.append('response_format', 'json')
-  if (prompt) form.append('prompt', prompt)
-  const r = await fetch(`${config.sttBaseUrl}/audio/transcriptions`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${config.sttApiKey}` },
-    body: form,
-    signal: AbortSignal.timeout(20000),
-  })
-  if (!r.ok) throw new Error(`STT ${r.status}: ${await r.text()}`)
-  const j: any = await r.json()
-  return String(j.text ?? '').trim()
+/** Transcribe audio through the configured speech-to-text chain (Gemini first). */
+export async function transcribe(audio: Buffer, _filename: string, mime: string, prompt?: string): Promise<string> {
+  return transcribeAudio(audio, mime, prompt)
 }
 
-// Whisper hallucinates these on silence/noise; drop them.
+// Models sometimes emit these on silence/noise; drop them.
 const NOISE = /^(thank you\.?|thanks for watching!?|you|\.|bye\.?|\[.*\]|\(.*\))$/i
 export function isNoise(text: string) {
   return !text || text.length < 3 || NOISE.test(text.trim())

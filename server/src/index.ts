@@ -3,6 +3,7 @@ import cors from 'cors'
 import { config, has } from './config.js'
 import { subscribe } from './bus.js'
 import { session } from './session.js'
+import { report } from './usage.js'
 
 const app = express()
 app.use(cors())
@@ -21,9 +22,20 @@ const wrap =
 app.get('/api/health', (_req, res) =>
   res.json({
     ok: true,
-    integrations: { claude: has.claude(), stt: has.stt(), binance: has.binance(), telegram: has.telegram(), notion: has.notion() },
+    integrations: {
+      claude: has.claude(),
+      geminiStudio: has.geminiStudio(),
+      geminiVertex: has.geminiVertex(),
+      stt: has.stt(),
+      binance: has.binance(),
+      telegram: has.telegram(),
+      notion: has.notion(),
+    },
   }),
 )
+
+// Token usage, cost vs. budget, and health of every AI endpoint (Anthropic, Google AI Studio, Vertex AI).
+app.get('/api/usage', (_req, res) => res.json(report()))
 
 app.get('/api/stream', (_req, res) => {
   subscribe(res)

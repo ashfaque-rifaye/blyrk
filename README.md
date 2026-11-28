@@ -52,6 +52,27 @@ Smart glasses already do live captions (Meta Ray-Ban Display). Nobody has connec
 - Testnet / paper only. No user funds are held. No financial advice: Claude labels what was *said*; a deterministic rules engine sizes the suggestion; nothing executes without your tap; every trade has a 5-second undo.
 - API keys stay on the server and are never shipped in the glasses app.
 
+## AI models, cost and monitoring
+
+| Job | Default model | Fallbacks |
+|---|---|---|
+| Is this line market-moving? Voice-command parsing. Session recap. | Claude Haiku 5.5 | Gemini 2.5 Flash-Lite (Vertex AI) → Gemini 3.5 Flash-Lite (AI Studio) → keyword rules |
+| Speech-to-text (G2 mic, Telegram voice notes) | Gemini 2.5 Flash-Lite (Vertex AI) | Gemini 3.5 Flash-Lite (AI Studio) → any OpenAI-compatible endpoint |
+
+- **Every call is metered**: tokens (text, audio, output incl. thinking), cost, latency and endpoint go to `server/usage.json`.
+- **Hard budget**: `USAGE_BUDGET_USD` (default $1). Once reached, Blyrk stops calling models and falls back to keyword rules.
+- **Endpoint health**: per-endpoint error rate and latency; three consecutive failures pause that endpoint for 60 s (circuit breaker) and the next provider takes over.
+- **Model guardrail**: only Claude Haiku/Sonnet and priced Gemini Flash-Lite models are allowed (`assertModelAllowed`).
+
+```bash
+npm run usage            # tokens + cost per model, endpoint health
+npm run usage:google 24  # Google's own Vertex AI numbers (Cloud Monitoring) vs. Blyrk's meter
+npm run selftest <wav>   # one tiny call per provider + transcription
+curl localhost:8790/api/usage
+```
+
+A full 80-second replay session with live Claude analysis costs about **$0.002**.
+
 ## Setup
 
 Requires Node.js 20+ (developed on Node 22).

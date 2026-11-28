@@ -12,10 +12,32 @@ export const config = {
   // Claude: market-signal detection, voice-command parsing, session recap.
   // Without a key Blyrk falls back to a keyword heuristic so the demo still runs.
   anthropicKey: env('ANTHROPIC_API_KEY'),
-  claudeModel: env('CLAUDE_MODEL', 'claude-opus-5-5'),
+  // Demo guardrail: Haiku or Sonnet only (enforced in usage.assertModelAllowed).
+  claudeModel: env('CLAUDE_MODEL', 'claude-haiku-5-5'),
 
-  // Speech-to-text: any OpenAI-compatible /audio/transcriptions endpoint
-  // (Groq has a free tier: https://api.groq.com/openai/v1, model whisper-large-v3-turbo).
+  // Gemini via Google AI Studio (API key) and/or Vertex AI (Application Default Credentials).
+  geminiApiKey: env('GEMINI_API_KEY'),
+  vertexProject: env('VERTEX_PROJECT'),
+  vertexLocation: env('VERTEX_LOCATION', 'global'),
+  // AI Studio no longer serves 2.5 Flash-Lite to new keys; Vertex does (and it is cheaper).
+  geminiStudioModel: env('GEMINI_STUDIO_MODEL', 'gemini-3.5-flash-lite'),
+  geminiVertexModel: env('GEMINI_VERTEX_MODEL', 'gemini-2.5-flash-lite'),
+
+  // Order in which text models are tried; the keyword heuristic is always the last resort.
+  llmOrder: env('LLM_ORDER', 'claude,gemini-vertex,gemini-studio')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean),
+  // Speech-to-text order: Gemini (AI Studio / Vertex) and/or an OpenAI-compatible endpoint.
+  sttOrder: env('STT_ORDER', 'gemini-vertex,gemini-studio,openai-compat')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean),
+
+  // Hard cap on total AI spend tracked in usage.json; calls stop (heuristics take over) once reached.
+  usageBudgetUsd: num('USAGE_BUDGET_USD', 1),
+
+  // Optional OpenAI-compatible /audio/transcriptions endpoint (e.g. Groq).
   sttBaseUrl: env('STT_BASE_URL', 'https://api.groq.com/openai/v1'),
   sttApiKey: env('STT_API_KEY'),
   sttModel: env('STT_MODEL', 'whisper-large-v3-turbo'),
@@ -40,7 +62,10 @@ export const config = {
 
 export const has = {
   claude: () => !!config.anthropicKey,
-  stt: () => !!config.sttApiKey,
+  geminiStudio: () => !!config.geminiApiKey,
+  geminiVertex: () => !!config.vertexProject,
+  openaiStt: () => !!config.sttApiKey,
+  stt: () => !!config.sttApiKey || !!config.geminiApiKey || !!config.vertexProject,
   binance: () => !!(config.binanceKey && config.binanceSecret),
   telegram: () => !!(config.telegramToken && config.telegramChatId),
   notion: () => !!(config.notionToken && config.notionParentPageId),
