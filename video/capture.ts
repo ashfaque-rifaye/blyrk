@@ -149,6 +149,32 @@ async function main() {
   }
   await sleep(5600) // splash + picker settles
 
+  if (scenario === 'ticker') {
+    // Ticker lens: analysis on real market data, then orders on options and futures, all by voice.
+    log('voice: analyze Nvidia')
+    await say('Analyze Nvidia')
+    await sleep(11000)
+    log('voice: buy two puts')
+    await say('Buy two Nvidia puts, one forty five strike, expiring next Friday')
+    await sleep(5500)
+    log('ring press: confirm')
+    await press('click')
+    await sleep(7000)
+    log('voice: short a micro Nasdaq future')
+    await say('Short one micro Nasdaq future')
+    await sleep(5000)
+    await press('click')
+    await sleep(8000)
+    running = false
+    await sleep(1500)
+    writeFileSync(join(OUT, 'events.json'), JSON.stringify(events))
+    writeFileSync(join(OUT, 'frames.json'), JSON.stringify(frames))
+    writeFileSync(join(OUT, 'surfaces.json'), JSON.stringify(surfaces))
+    spawn('taskkill', ['/PID', String(sim.pid), '/T', '/F'], { shell: true, stdio: 'ignore' })
+    log(`saved ${frames.length} frames, ${events.length} events -> ${OUT}`)
+    process.exit(0)
+  }
+
   log('arm a word trigger by voice (typed)')
   const armText: Record<string, string> = {
     fomc: 'If they say the labor market is weakening, sell a quarter',

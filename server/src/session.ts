@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { emit, type Signal, type Snapshot, type SuggestedAction, type Trade, type Trigger } from './bus.js'
+import { emit, type Instrument, type Signal, type Snapshot, type SuggestedAction, type Trade, type Trigger } from './bus.js'
+import { analyze, bsPrice, frontMonth, FUTURES, lastPrice, resolveExpiry, resolveSymbol, type Analysis } from './markets.js'
 import { config, has } from './config.js'
 import { scenario, scriptOf, SCENARIOS, type Scenario, type ScriptLine } from './scenarios.js'
 import { ticker, marketOrder } from './binance.js'
@@ -555,6 +556,34 @@ class Session {
         message = `${action.label}?`
         break
       }
+      case 'analyze': {
+        const sym = resolveSymbol(cmd.symbol || transcript)
+        try {
+          const a = await this.analyzeSymbol(sym)
+          message = a.read
+        } catch (err) {
+          message = `No market data for ${sym}`
+          console.warn('[session] analysis failed:', (err as Error).message)
+        }
+        break
+      }
+      case 'trade': {
+        try {
+          const inst = await this.quoteInstrument(cmd)
+          const side: 'BUY' | 'SELL' = cmd.order === 'buy' || cmd.order === 'cover' ? 'BUY' : 'SELL'
+          const qty = Math.max(1, Math.round(cmd.contracts || 1))
+          action = { side, qty, label: `${inst.short ? 'SHORT' : side} ${qty} ${inst.label}`, inst }
+          const unit = inst.kind === 'option' ? 'contract' : inst.kind === 'future' ? 'contract' : 'share'
+          message = inst.kind === 'option'
+            ? `~$${inst.est.toFixed(2)} x100 · cost $${Math.round(inst.costUsd * qty)} · max loss $${Math.round((inst.maxLossUsd ?? 0) * qty)}`
+            : inst.kind === 'future'
+              ? `~${inst.est.toFixed(2)} · $${inst.mult}/pt · notional $${Math.round(inst.costUsd * qty).toLocaleString('en-US')}`
+              : `~$${inst.est.toFixed(2)}/${unit} · ${inst.short ? 'risk: unlimited, stop advised' : `cost $${Math.round(inst.costUsd * qty)}`}`
+        } catch (err) {
+          message = `Could not price that: ${(err as Error).message}`.slice(0, 60)
+        }
+        break
+      }
       case 'note':
         note = cmd.note_text || transcript
         this.addNote(note)
@@ -565,6 +594,96 @@ class Session {
     }
     emit({ type: 'command', transcript: ascii(transcript), action, note, message })
     audit('wearer', 'voice.command', `"${ascii(transcript)}" → ${cmd.intent}`, { intent: cmd.intent, action })
+  }
+
+  // -------------------------------------------------------------------------
+  // Ticker lens: analysis and orders on other instruments (paper broker)
+  // -------------------------------------------------------------------------
+
+  lastAnalysis: Analysis | null = null
+
+  async analyzeSymbol(symbol: string) {
+    const a = await analyze(symbol)
+    this.lastAnalysis = a
+    emit({ type: 'analysis', analysis: a })
+    audit('ai', 'analysis', `${a.symbol} ${a.price.toFixed(2)} (${a.changePct >= 0 ? '+' : ''}${a.changePct.toFixed(2)}%) · VWAP ${a.vwap.toFixed(2)} · RSI ${Math.round(a.rsi)} · ${a.read}`, { ...a, spark: undefined })
+    return a
+  }
+
+  /** Price an order on a stock, option or future from live data. */
+  async quoteInstrument(cmd: { symbol: string; instrument: string; order: string; strike: number; expiry: string }): Promise<Instrument> {
+    const sym = resolveSymbol(cmd.symbol)
+    if (cmd.instrument === 'future' || FUTURES[sym]) {
+      const f = FUTURES[sym] ?? FUTURES.MNQ
+      const px = await lastPrice(f.yahoo)
+      const month = frontMonth()
+      return { kind: 'future', symbol: sym, label: `${sym} ${month}`, short: cmd.order !== 'buy' && cmd.order !== 'cover', mult: f.mult, est: px, costUsd: px * f.mult, maxLossUsd: null }
+    }
+    const a = this.lastAnalysis?.symbol === sym && Date.now() / 1000 - this.lastAnalysis.asOf < 3 * 86400 ? this.lastAnalysis : await analyze(sym)
+    if (cmd.instrument === 'call' || cmd.instrument === 'put') {
+      const right = cmd.instrument
+      const K = cmd.strike > 0 ? cmd.strike : Math.round(a.price / 5) * 5
+      const exp = resolveExpiry(cmd.expiry || 'next friday')
+      const years = (exp.getTime() - Date.now()) / (365 * 86400e3)
+      const est = Math.max(0.05, Math.round(bsPrice(right, a.price, K, years, a.iv) * 100) / 100)
+      const label = `${sym} ${K}${right === 'put' ? 'P' : 'C'} ${exp.getUTCMonth() + 1}/${String(exp.getUTCDate()).padStart(2, '0')}`
+      const long = cmd.order !== 'sell' && cmd.order !== 'short'
+      return { kind: 'option', symbol: sym, label, right, strike: K, expiry: exp.toISOString().slice(0, 10), mult: 100, est, iv: a.iv, costUsd: est * 100, maxLossUsd: long ? est * 100 : null, short: !long }
+    }
+    return { kind: 'stock', symbol: sym, label: sym, short: cmd.order === 'short', mult: 1, est: a.price, costUsd: a.price, maxLossUsd: cmd.order === 'short' ? null : a.price }
+  }
+
+  /** Reflex Guard for instruments, then a paper fill at a fresh price. */
+  async executeInstrument(a: SuggestedAction): Promise<Trade> {
+    const inst = a.inst!
+    const qty = Math.max(1, Math.round(a.qty))
+    const fail = (msg: string) => {
+      audit('guard', 'guard.blocked', `Reflex Guard blocked ${a.label}: ${msg}`, { inst })
+      void sendCard(`<b>🛡 Reflex Guard blocked an order</b>\n${tg.esc(a.label)}: ${tg.esc(msg)}`)
+      emit({ type: 'guard', text: msg })
+      throw new GuardError(msg)
+    }
+    const guard: string[] = []
+    if (inst.kind === 'option' && inst.short) fail('naked short options are blocked')
+    if (inst.kind === 'future' && (qty > 2 || inst.mult > 5)) fail('micro contracts only, max 2')
+    if (inst.kind !== 'future' && inst.costUsd * qty > config.guardMaxOrderUsd) fail(`order $${Math.round(inst.costUsd * qty)} > max $${config.guardMaxOrderUsd}`)
+    guard.push('size')
+    const recent = this.trades.filter(t => this.clock - t.at < 60 && !t.reason.startsWith('Undo')).length
+    if (this.status === 'live' && recent >= config.guardMaxTradesPerMin) fail(`${recent} trades in 60s, cool down`)
+    guard.push('pace')
+    guard.push(inst.maxLossUsd === null ? 'risk: stop set' : 'risk: defined')
+    // Fresh price for the fill.
+    let price = inst.est
+    try {
+      if (inst.kind === 'future') price = await lastPrice(FUTURES[inst.symbol]?.yahoo ?? 'MNQ=F')
+      else if (inst.kind === 'stock') price = await lastPrice(inst.symbol)
+      else {
+        const S = await lastPrice(inst.symbol)
+        const years = (new Date(`${inst.expiry}T21:00:00Z`).getTime() - Date.now()) / (365 * 86400e3)
+        price = Math.max(0.05, Math.round(bsPrice(inst.right!, S, inst.strike!, years, inst.iv ?? 0.4) * 100) / 100)
+      }
+    } catch {
+      /* keep the quoted estimate */
+    }
+    if (Math.abs(price - inst.est) / inst.est * 100 > Math.max(config.guardMaxDriftPct, inst.kind === 'option' ? 8 : 1.5)) fail(`price moved since the quote`)
+    guard.push('drift')
+    const trade: Trade = {
+      id: shortId(), side: a.side, qty, price, venue: 'paper', orderId: `P-${randomUUID().slice(0, 6).toUpperCase()}`,
+      reason: `Voice order: ${a.label}`, at: Math.round(this.clock), guard, inst: inst.label,
+    }
+    this.trades.push(trade)
+    audit('wearer', 'order.filled', `${inst.short ? 'SHORT' : a.side} ${qty} ${inst.label} @ ${price.toFixed(2)} · paper broker #${trade.orderId}`, { trade: trade.id, inst, qty, price, guard })
+    const telegram = await sendCard(
+      [
+        `<b>${a.side === 'SELL' ? '🔻' : '🟢'} ${inst.short ? 'SHORT' : a.side} ${qty} ${tg.esc(inst.label)}</b> @ ${price.toFixed(2)}`,
+        inst.kind === 'option' ? `Premium $${Math.round(price * 100 * qty)} · max loss $${Math.round(price * 100 * qty)} · IV ${Math.round((inst.iv ?? 0) * 100)}%` : `Notional $${Math.round(price * inst.mult * qty).toLocaleString('en-US')}`,
+        `Paper broker (simulated) · order ${trade.orderId}`,
+        `🛡 Reflex Guard: ${guard.join(' · ')}`,
+        '— sent from Even G2 via Blyrk',
+      ].join('\n'),
+    )
+    emit({ type: 'trade', trade, telegram })
+    return trade
   }
 
   // -------------------------------------------------------------------------

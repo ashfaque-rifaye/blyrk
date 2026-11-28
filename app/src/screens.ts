@@ -1,7 +1,7 @@
 // Pure functions from app state to the four text containers on the G2 canvas.
 // The layout never changes, so every screen switch is a flicker-free
 // textContainerUpgrade instead of a page rebuild.
-import type { Signal, Snapshot, SuggestedAction, Trade } from './api'
+import type { Analysis, Signal, Snapshot, SuggestedAction, Trade } from './api'
 
 export interface Frame {
   hdrL: string
@@ -170,15 +170,17 @@ export function sending(s: Snapshot, a: SuggestedAction): Frame {
 export function filled(s: Snapshot, t: Trade, telegram: boolean, undoLeft: number): Frame {
   return {
     hdrL: t.reason.startsWith('Undo') ? '■ UNDONE' : '■ FILLED',
-    hdrR: priceTag(s),
+    hdrR: t.inst ? 'PAPER BROKER' : priceTag(s),
     body: [
-      `${t.side === 'SELL' ? 'SOLD' : 'BOUGHT'} ${fmt.qty(t.qty)} ${base(s)} @ ${fmt.price(t.price)}`,
+      t.inst
+        ? `${t.reason.includes('SHORT') ? 'SHORTED' : t.side === 'SELL' ? 'SOLD' : 'BOUGHT'} ${fmt.qty(t.qty)} ${t.inst} @ ${t.price.toFixed(2)}`
+        : `${t.side === 'SELL' ? 'SOLD' : 'BOUGHT'} ${fmt.qty(t.qty)} ${base(s)} @ ${fmt.price(t.price)}`,
       t.venue === 'binance-testnet' ? `Binance testnet  #${t.orderId}` : `Paper broker  #${t.orderId ?? '-'}`,
       `Reflex Guard ${t.guard.map(g => `■ ${g}`).join(' ')}`,
       telegram ? 'Trade card posted to Telegram' : 'Telegram: not connected',
-      posLine(s),
+      t.inst ? 'Paper book · priced from live market data' : posLine(s),
     ].join('\n'),
-    foot: undoLeft > 0 ? `tap  undo   ·   ${undoLeft}s` : 'back to live...',
+    foot: undoLeft > 0 ? `tap  undo   ·   ${undoLeft}s` : t.inst ? 'hold  speak   ·   swipe  back' : 'back to live...',
   }
 }
 
@@ -196,10 +198,30 @@ export function voice(s: Snapshot, phase: 'recording' | 'thinking', seconds: num
 
 export function command(s: Snapshot, transcript: string, a: SuggestedAction | null, message: string): Frame {
   return {
-    hdrL: 'VOICE',
-    hdrR: priceTag(s),
-    body: [...wrap(`"${transcript}"`).slice(0, 3), '', a ? `> ${a.side} ${fmt.qty(a.qty)} ${base(s)}?` : message].join('\n'),
+    hdrL: a?.inst ? 'VOICE ORDER' : 'VOICE',
+    hdrR: a?.inst ? `${a.inst.symbol} ${a.inst.kind === 'option' ? 'OPTIONS' : a.inst.kind === 'future' ? 'FUTURES' : 'STOCK'}` : priceTag(s),
+    body: a?.inst
+      ? [...wrap(`"${transcript}"`).slice(0, 2), '', `> ${a.label}?`, message, a.inst.maxLossUsd === null ? 'Reflex Guard: size · pace · stop' : 'Reflex Guard: size · pace · defined risk'].join('\n')
+      : [...wrap(`"${transcript}"`).slice(0, 3), '', a ? `> ${a.side} ${fmt.qty(a.qty)} ${base(s)}?` : message].join('\n'),
     foot: a ? 'tap  confirm   ·   swipe  cancel' : '',
+  }
+}
+
+/** Ticker lens: live technicals for one symbol, read in a glance. */
+export function analysis(a: Analysis): Frame {
+  const p = (n: number) => n.toFixed(2)
+  const when = new Date(a.asOf * 1000)
+  const asOf = a.closed ? `close ${when.getUTCMonth() + 1}/${when.getUTCDate()}` : 'live'
+  return {
+    hdrL: `${a.symbol} · ANALYSIS`,
+    hdrR: `${p(a.price)} ${fmt.pct(a.changePct)}`,
+    // The intraday chart is an image above this body (layout 'chart').
+    body: [
+      `VWAP ${p(a.vwap)} (${a.vsVwapPct >= 0 ? '+' : ''}${a.vsVwapPct.toFixed(1)}%) · RSI ${Math.round(a.rsi)} · trend ${a.trend}`,
+      `S ${p(a.support)} · R ${p(a.resistance)} · vol ${a.volRatio.toFixed(1)}x · IV ${Math.round(a.iv * 100)}% · ${asOf}`,
+      ...wrap(`> ${a.read}`).slice(0, 2),
+    ].join('\n'),
+    foot: 'hold  speak an order   ·   swipe  back',
   }
 }
 

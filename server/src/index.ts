@@ -89,6 +89,7 @@ app.post(
     const side = req.body?.side === 'BUY' ? 'BUY' : 'SELL'
     const qty = Number(req.body?.qty)
     if (!(qty > 0)) throw new Error('qty must be > 0')
+    if (req.body?.inst) return { trade: await session.executeInstrument({ side, qty, label: String(req.body.label ?? ''), inst: req.body.inst }) }
     return { trade: await session.execute(side, qty, String(req.body?.label ?? 'Voice order')) }
   }),
 )

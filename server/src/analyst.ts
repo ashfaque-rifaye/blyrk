@@ -113,7 +113,13 @@ export function heuristicSignal(raw: string): Omit<Detected, 'triggerId'> | null
 // ---------------------------------------------------------------------------
 
 const CommandSchema = z.object({
-  intent: z.enum(['sell', 'buy', 'flatten', 'note', 'arm', 'none']),
+  intent: z.enum(['sell', 'buy', 'flatten', 'note', 'arm', 'analyze', 'trade', 'none']),
+  symbol: z.string().describe('for analyze/trade: the ticker or company the trader named, e.g. "NVDA" or "Nvidia"; for futures "MNQ", "MES", "NQ", "ES"; else empty'),
+  instrument: z.enum(['stock', 'call', 'put', 'future', 'none']).describe('for intent=trade: what they want to trade; else none'),
+  order: z.enum(['buy', 'sell', 'short', 'cover', 'none']).describe('for intent=trade: buy / sell / short (sell short) / cover; else none'),
+  contracts: z.number().describe('for intent=trade: number of shares or contracts spoken, else 0'),
+  strike: z.number().describe('for options: strike price spoken ("one forty five" = 145), else 0'),
+  expiry: z.string().describe('for options: the spoken expiry, e.g. "next Friday", "December 18", else empty'),
   condition: z.string().describe('for intent=arm: the spoken condition, e.g. "they say inflation is re-accelerating"; else empty'),
   arm_side: z.enum(['sell', 'buy']).describe('for intent=arm: what to do when the condition is said; else sell'),
   fraction_of_position: z.number().describe('0..1 for sell/buy relative to the open position; 0 if a quantity is given'),
@@ -130,8 +136,10 @@ export async function parseCommand(transcript: string, positionQty: number): Pro
       'Fractions: "half" = 0.5, "a quarter" = 0.25, "all" = 1. "Flatten" / "close it" = flatten. ' +
       'Conditional orders on what will be said ("if they say X, sell half", "when the chair mentions Y, buy a quarter") are ' +
       'intent=arm with condition = X and the fraction. Anything that is a thought or observation rather than an order is ' +
-      'intent=note. If unclear, intent=none.',
-    user: `Open position: ${positionQty} BTC long.\nSpoken: "${transcript}"`,
+      'intent=note. "Analyze X" / "give me a read on X" / "how is X looking" = intent=analyze with symbol. ' +
+      'An order that names a stock, an option (call/put) or a future = intent=trade with instrument, order, contracts, strike, expiry; ' +
+      '"short" = order short; buying puts or calls = order buy. Plain "sell half" with no instrument is intent=sell on the open position.',
+    user: `Today: ${new Date().toISOString().slice(0, 10)}. Open position: ${positionQty} (session asset) long.\nSpoken: "${transcript}"`,
     schema: CommandSchema,
     maxTokens: 800,
   })
@@ -143,7 +151,19 @@ export function heuristicCommand(t: string): Command {
   const frac = /\bhalf\b/.test(s) ? 0.5 : /quarter/.test(s) ? 0.25 : /\b(all|everything)\b/.test(s) ? 1 : 0
   const qtyMatch = s.match(/(\d+(\.\d+)?)\s*(btc|bitcoin)?/)
   const quantity = qtyMatch && !frac ? Number(qtyMatch[1]) : 0
-  const base = { condition: '', arm_side: 'sell' as 'sell' | 'buy', fraction_of_position: 0, quantity: 0, note_text: '' }
+  const base = { condition: '', arm_side: 'sell' as 'sell' | 'buy', fraction_of_position: 0, quantity: 0, note_text: '', symbol: '', instrument: 'none' as Command['instrument'], order: 'none' as Command['order'], contracts: 0, strike: 0, expiry: '' }
+  const an = t.match(/\b(?:analy[sz]e|read on|how is)\s+([a-z&. ]+?)(?:\s+looking)?[.?!]*$/i)
+  if (an) return { ...base, intent: 'analyze', symbol: an[1] }
+  const opt = s.match(/\b(buy|sell)\s+(\w+)\s+([a-z ]+?)\s+(puts?|calls?)\b/)
+  if (opt) {
+    const n = { one: 1, two: 2, three: 3, four: 4, five: 5, ten: 10 }[opt[2]] ?? (Number(opt[2]) || 1)
+    const k = s.match(/(\d+(?:\.\d+)?)\s*strike|strike\s*(\d+(?:\.\d+)?)/)
+    return { ...base, intent: 'trade', symbol: opt[3], instrument: opt[4].startsWith('put') ? 'put' : 'call', order: opt[1] as 'buy' | 'sell', contracts: n, strike: k ? Number(k[1] ?? k[2]) : 0, expiry: /next friday/.test(s) ? 'next Friday' : '' }
+  }
+  const fut = s.match(/\b(buy|sell|short)\s+(\w+)\s+(micro nasdaq|nasdaq|micro s&p|s&p)\s+futures?/)
+  if (fut) return { ...base, intent: 'trade', symbol: fut[3], instrument: 'future', order: fut[1] === 'buy' ? 'buy' : 'short', contracts: { one: 1, two: 2 }[fut[2]] ?? (Number(fut[2]) || 1) }
+  const sh = s.match(/\bshort\s+(\d+|\w+)\s+(?:shares of\s+)?([a-z]+)/)
+  if (sh) return { ...base, intent: 'trade', symbol: sh[2], instrument: 'stock', order: 'short', contracts: Number(sh[1]) || 10 }
   const arm = t.match(/^\s*(?:if|when)\s+(.+?),?\s+(sell|buy|hedge|trim|add)\b/i)
   if (arm) return { ...base, intent: 'arm', condition: arm[1], arm_side: /buy|add/i.test(arm[2]) ? 'buy' : 'sell', fraction_of_position: frac || 0.5 }
   if (/^note|remember|note that/.test(s)) return { ...base, intent: 'note', note_text: t.replace(/^note[:,]?\s*/i, '') }

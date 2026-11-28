@@ -8,6 +8,29 @@ export interface SuggestedAction {
   side: 'BUY' | 'SELL'
   qty: number
   label: string
+  inst?: { kind: 'stock' | 'option' | 'future'; symbol: string; label: string; short?: boolean; mult: number; est: number; costUsd: number; maxLossUsd: number | null }
+}
+export interface Analysis {
+  symbol: string
+  name: string
+  price: number
+  changePct: number
+  asOf: number
+  closed: boolean
+  spark: string
+  closes?: number[]
+  vwap: number
+  vsVwapPct: number
+  rsi: number
+  trend: 'up' | 'down' | 'flat'
+  lo: number
+  hi: number
+  volRatio: number
+  iv: number
+  read: string
+  bias: 'bullish' | 'bearish' | 'neutral'
+  support: number
+  resistance: number
 }
 export interface Signal {
   id: string
@@ -37,6 +60,7 @@ export interface Trade {
   price: number
   venue: 'binance-testnet' | 'paper'
   orderId?: string
+  inst?: string // instrument label when not the session position
   reason: string
   at: number
   signalId?: string
@@ -79,6 +103,7 @@ export type ServerEvent =
   | { type: 'toast'; text: string }
   | { type: 'armed'; trigger: Trigger }
   | { type: 'guard'; text: string }
+  | { type: 'analysis'; analysis: Analysis }
   | { type: 'audit'; entry: { seq: number; ts: string; actor: string; type: string; summary: string; hash: string } }
 
 export function connect(onEvent: (e: ServerEvent) => void, onStatus: (up: boolean) => void) {

@@ -13,7 +13,7 @@ import {
   OsEventTypeList,
   AudioInputSource,
 } from '@evenrealities/even_hub_sdk'
-import { api, connect, type ServerEvent, type Signal, type Snapshot, type SuggestedAction, type Trade } from './api'
+import { api, connect, type Analysis, type ServerEvent, type Signal, type Snapshot, type SuggestedAction, type Trade } from './api'
 import * as screens from './screens'
 import { LAYOUT, setCcy, type Frame } from './screens'
 import { PcmBuffer } from './audio'
@@ -29,7 +29,7 @@ import { companion, enableAudioByDefault } from './companion'
 
 const IDS = { hdrL: 1, hdrR: 2, body: 3, foot: 4 } as const
 type Slot = keyof typeof IDS
-type Layout = 'splash' | 'picker' | 'main'
+type Layout = 'splash' | 'picker' | 'main' | 'chart'
 
 const MENU = { scenarios: 1, mic: 2, end: 3, intro: 4 }
 const menu = () =>
@@ -120,6 +120,23 @@ function pageFor(l: Layout, f: Frame) {
       menuObject: menu(),
     }
   }
+  if (l === 'chart') {
+    // Ticker lens: the same four text slots, with an intraday chart image above a shorter body.
+    // Every container needs its own z-order once the image declares one.
+    const t = (Object.keys(IDS) as Slot[]).map((s, i) => Object.assign(textSlot(s, f[s]), { zOrderIndex: i + 1 }))
+    const body = t[2]
+    Object.assign(body, { yPosition: 112, height: 134 })
+    return {
+      containerTotalNum: 6,
+      textObject: t,
+      // Image containers are at most 288 wide, so the chart is two halves side by side.
+      imageObject: [
+        new ImageContainerProperty({ xPosition: 8, yPosition: 44, width: 280, height: 64, containerID: 13, containerName: 'chartL', zOrderIndex: 5 }),
+        new ImageContainerProperty({ xPosition: 288, yPosition: 44, width: 280, height: 64, containerID: 14, containerName: 'chartR', zOrderIndex: 6 }),
+      ],
+      menuObject: menu(),
+    }
+  }
   return { containerTotalNum: 4, textObject: (Object.keys(IDS) as Slot[]).map(s => textSlot(s, f[s])), menuObject: menu() }
 }
 
@@ -127,6 +144,49 @@ const bridge = await waitForEvenAppBridge()
 let layout: Layout = 'splash'
 const shown: Record<Slot, string> = { hdrL: '', hdrR: '', body: '', foot: '' }
 let renderChain: Promise<unknown> = Promise.resolve()
+
+/** Intraday price line + dashed VWAP, drawn on a canvas and sent as an image (the G2 font has no chart glyphs). */
+async function drawChart() {
+  const a = st.analysis
+  const closes = a?.closes ?? []
+  if (!a || !closes.length) return
+  const W = 560, H = 64, c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')!
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, W, H)
+  const lo = Math.min(...closes, a.vwap), hi = Math.max(...closes, a.vwap)
+  const X = (i: number) => 4 + (i / Math.max(1, closes.length - 1)) * (W - 16)
+  const Y = (p: number) => H - 6 - ((p - lo) / (hi - lo || 1)) * (H - 12)
+  g.strokeStyle = '#888'
+  g.lineWidth = 1
+  g.setLineDash([4, 5])
+  g.beginPath()
+  g.moveTo(0, Y(a.vwap))
+  g.lineTo(W, Y(a.vwap))
+  g.stroke()
+  g.setLineDash([])
+  g.strokeStyle = '#fff'
+  g.lineWidth = 2.5
+  g.beginPath()
+  closes.forEach((p, i) => (i ? g.lineTo(X(i), Y(p)) : g.moveTo(X(i), Y(p))))
+  g.stroke()
+  const last = closes.length - 1
+  g.fillStyle = '#fff'
+  g.beginPath()
+  g.arc(X(last), Y(closes[last]), 4, 0, Math.PI * 2)
+  g.fill()
+  for (const [i, id, name] of [[0, 13, 'chartL'], [1, 14, 'chartR']] as const) {
+    const half = document.createElement('canvas')
+    half.width = W / 2
+    half.height = H
+    half.getContext('2d')!.drawImage(c, (i * W) / 2, 0, W / 2, H, 0, 0, W / 2, H)
+    const blob: Blob = await new Promise(r => half.toBlob(b => r(b!), 'image/png'))
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    await bridge.updateImageRawData(new ImageRawDataUpdate({ containerID: id, containerName: name, imageData: bytes })).catch(err => console.warn('chart upload failed', err))
+  }
+}
 
 async function loadLogo() {
   try {
@@ -143,8 +203,9 @@ function setLayout(l: Layout) {
   const f = frame()
   renderChain = renderChain.then(async () => {
     await bridge.rebuildPageContainer(new RebuildPageContainer(pageFor(l, f)))
-    if (l === 'main') Object.assign(shown, f)
+    if (l === 'main' || l === 'chart') Object.assign(shown, f)
     if (l === 'splash') await loadLogo()
+    if (l === 'chart') await drawChart()
   })
 }
 
@@ -161,7 +222,7 @@ await loadLogo()
 
 type Mode =
   | 'splash' | 'intro' | 'picker'
-  | 'live' | 'signal' | 'sending' | 'filled' | 'voice' | 'thinking' | 'command' | 'armed' | 'ending' | 'recap'
+  | 'live' | 'signal' | 'sending' | 'filled' | 'voice' | 'thinking' | 'command' | 'armed' | 'ending' | 'recap' | 'analysis'
 
 const params = new URLSearchParams(location.search)
 // ?audio=1 (or the simulator) plays the event's voiced audio from the companion.
@@ -187,6 +248,8 @@ const st = {
   returnAt: 0,
   autoAt: null as number | null, // word trigger auto-execute deadline
   queued: null as Signal | null, // a word trigger that fired while an order was on screen
+  analysis: null as Analysis | null,
+  holdUntil: 0, // keep a fill on screen at least this long
   armedView: null as { when: string; side: string; fraction: number } | null,
   voiceReturn: 'live' as Mode,
   lastGuard: '',
@@ -210,7 +273,7 @@ const UNDO_SECONDS = 5
 const SPLASH_MS = 2600
 const INTRO_KEY = 'blyrk.introSeen'
 
-const layoutOf = (m: Mode): Layout => (m === 'splash' ? 'splash' : m === 'picker' ? 'picker' : 'main')
+const layoutOf = (m: Mode): Layout => (m === 'splash' ? 'splash' : m === 'picker' ? 'picker' : m === 'analysis' ? 'chart' : 'main')
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -235,6 +298,7 @@ function frame(): Frame {
   else if (st.mode === 'voice') f = screens.voice(s, 'recording', (now - st.voiceStart) / 1000)
   else if (st.mode === 'thinking') f = screens.voice(s, 'thinking', 0)
   else if (st.mode === 'command') f = screens.command(s, st.transcript, st.pending, st.message)
+  else if (st.mode === 'analysis' && st.analysis) f = screens.analysis(st.analysis)
   else if (st.mode === 'ending') f = screens.ending()
   else if (st.mode === 'recap' && st.recap) f = screens.recap(st.recap.lines, st.recap.notion, st.recap.telegram)
   else f = screens.live(s, st.connected, st.source === 'mic' ? 'Listening to the room...' : 'Event starting...')
@@ -244,7 +308,7 @@ function frame(): Frame {
 
 function render() {
   if (layoutOf(st.mode) !== layout) setLayout(layoutOf(st.mode))
-  if (layout === 'main') {
+  if (layout === 'main' || layout === 'chart') {
     const f = frame()
     for (const slot of Object.keys(IDS) as Slot[]) {
       const content = f[slot] || ' '
@@ -275,6 +339,8 @@ function tip(key: string, text: string) {
 }
 
 function go(mode: Mode) {
+  // Outside a session there is no live view: home is the event picker.
+  if (mode === 'live' && st.snap && st.snap.status !== 'live') mode = 'picker'
   st.mode = mode
   render()
 }
@@ -307,7 +373,7 @@ setInterval(() => {
   }
   if (st.mode === 'signal' && now > st.signalUntil) go('live')
   if (st.mode === 'armed' && now > st.returnAt) go(st.snap?.status === 'live' ? 'live' : 'picker')
-  if (st.mode === 'filled' && now > st.undoUntil + 1500) {
+  if (st.mode === 'filled' && now > Math.max(st.undoUntil + 1500, st.holdUntil)) {
     // A word trigger that fired during the fill screen runs now, with its full countdown.
     if (st.queued) showSignal(st.queued)
     else go('live')
@@ -366,10 +432,17 @@ function onServer(e: ServerEvent) {
       st.lastGuard = e.text
       toast(`GUARD ■ ${e.text}`, 4500)
       break
+    case 'analysis':
+      st.analysis = e.analysis
+      st.returnAt = Date.now() + 45000
+      go('analysis')
+      break
     case 'trade':
       st.trade = e.trade
       st.telegram = e.telegram
-      st.undoUntil = e.trade.reason.startsWith('Undo') ? Date.now() : Date.now() + UNDO_SECONDS * 1000
+      // Instrument orders (options, shorts, futures) have no one-tap undo; you close them with an order.
+      st.undoUntil = e.trade.reason.startsWith('Undo') || e.trade.inst ? Date.now() : Date.now() + UNDO_SECONDS * 1000
+      st.holdUntil = Date.now() + 6000
       go('filled')
       tip('trade', 'Reflex Guard checked it · tap = undo')
       break
@@ -378,6 +451,7 @@ function onServer(e: ServerEvent) {
       break
     case 'command':
       if (e.message.startsWith('ARMED')) break // the 'armed' event already shows it
+      if (!e.action && st.mode === 'analysis') break // "analyze X": the analysis screen is the answer
       st.transcript = e.transcript
       st.pending = e.action
       st.message = e.message
@@ -468,8 +542,8 @@ function onAudio(pcm: Uint8Array) {
 }
 
 async function voiceStart() {
-  if (!['picker', 'live', 'signal', 'filled', 'command', 'recap'].includes(st.mode)) return
-  st.voiceReturn = st.mode === 'picker' || st.mode === 'recap' ? 'picker' : 'live'
+  if (!['picker', 'live', 'signal', 'filled', 'command', 'recap', 'analysis'].includes(st.mode)) return
+  st.voiceReturn = st.mode === 'picker' || st.mode === 'recap' || st.mode === 'analysis' ? 'picker' : 'live'
   st.autoAt = null
   voiceBuf.clear()
   st.voiceStart = Date.now()
@@ -564,7 +638,7 @@ bridge.onEvenHubEvent(event => {
       st.pending = null
       toast('cancelled')
       go('live')
-    }
+    } else if (st.mode === 'analysis' || (st.mode === 'filled' && st.trade?.inst)) go('live')
     return
   }
 

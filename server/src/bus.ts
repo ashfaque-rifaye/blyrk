@@ -32,6 +32,23 @@ export interface SuggestedAction {
   side: 'BUY' | 'SELL'
   qty: number
   label: string // "Hedge 50%" / "Add 0.01"
+  inst?: Instrument // set for orders on another instrument (stock, short, option, future)
+}
+
+/** An order on something other than the session position: priced and filled by the paper broker. */
+export interface Instrument {
+  kind: 'stock' | 'option' | 'future'
+  symbol: string // NVDA, MNQ
+  label: string // "NVDA 145P 12/04", "MNQ Dec", "NVDA"
+  short?: boolean // a short sale (stock) or a short future
+  right?: 'call' | 'put'
+  strike?: number
+  expiry?: string // ISO date
+  mult: number // 100 per option contract, 2 per MNQ point, 1 per share
+  est: number // estimated price per unit (premium per share for options)
+  iv?: number
+  costUsd: number // premium paid, or notional for stock/futures
+  maxLossUsd: number | null // null = unlimited (short stock)
 }
 
 export interface Trade {
@@ -46,6 +63,7 @@ export interface Trade {
   undone?: boolean
   signalId?: string
   guard: string[] // Reflex Guard checks that passed
+  inst?: string // instrument label when the trade is not the session position
 }
 
 export interface Snapshot {
@@ -84,6 +102,7 @@ export type BusEvent =
   | { type: 'recap'; lines: string[]; notionUrl: string | null; telegram: boolean }
   | { type: 'toast'; text: string }
   | { type: 'armed'; trigger: Trigger }
+  | { type: 'analysis'; analysis: import('./markets.js').Analysis }
   | { type: 'guard'; text: string }
   | { type: 'audit'; entry: import('./audit.js').AuditEntry }
 
