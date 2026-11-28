@@ -192,7 +192,18 @@ if (!mixOnly) {
   const t0 = Date.now()
   for (let i = 0; i < n; i++) {
     await page.evaluate(x => (window as any).renderAt(x), i / FPS)
-    const buf = await page.screenshot({ type: 'jpeg', quality: 93 })
+    // GPU capture occasionally fails transiently: retry a frame before giving up.
+    let buf: Uint8Array | undefined
+    for (let r = 0; r < 4 && !buf; r++) {
+      try {
+        buf = await page.screenshot({ type: 'jpeg', quality: 93 })
+      } catch (err) {
+        console.log(`frame ${i}: capture retry ${r + 1} (${(err as Error).message.slice(0, 60)})`)
+        await new Promise(res => setTimeout(res, 400))
+        await page.evaluate(x => (window as any).renderAt(x), i / FPS)
+      }
+    }
+    if (!buf) throw new Error(`frame ${i} failed`)
     if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r))
     if (i % (FPS * 10) === 0) console.log(`frame ${i}/${n} (${((Date.now() - t0) / 1000).toFixed(0)}s)`)
   }

@@ -115,7 +115,7 @@ function build() {
     <div id="mcard" class="abs" style="left:80px;top:170px;width:620px;padding:30px 34px;background:rgba(0,10,4,.86);border:1px solid rgba(61,255,122,.35);border-left:5px solid #3dff7a;border-radius:12px">
       <div class="cap" style="position:static">MEET</div>
       <div class="grot" style="font-size:96px;font-weight:700;line-height:1;margin-top:10px">Maya</div>
-      <div style="font:500 24px/1.6 Inter;color:#dff5e7;margin-top:18px">Product designer, not a trader<br><span class="g mono" style="font-size:22px">LONG 60 × NWSC · chipmaker</span><br>Earnings call starts at <b class="g">4:00 PM</b><br>She is getting a coffee.</div>
+      <div style="font:500 24px/1.6 Inter;color:#dff5e7;margin-top:18px">Product designer, not a trader<br><span class="g mono" style="font-size:22px">LONG 60 × NWSC · Northwind Semiconductor</span><br>Earnings call starts at <b class="g">4:00 PM</b><br>She is getting a coffee.</div>
     </div>`
   // ---- ring
   $('L-ring').innerHTML = `
@@ -230,12 +230,11 @@ function drawWhat(t, sc) {
   const keys = ['captions', 'exact quote', 'the move', 'one action']
   keys.forEach((k, i) => { const a = tw(sc, k) - 0.2; set($('wc' + i), ramp(t, a, 0.35), `translateX(${(1 - easeOut((t - a) / 0.4)) * -40}px)`) })
   const E = D.sessions.earnings
-  const trig = D.steps.earnings[3]
   // A real trigger card from the earnings capture
   const f = E.frames.find(x => x.t >= (D.trigCapT ?? 0)) ?? E.frames[0]
   setImg($('wlens'), E.base + 'frames/' + f.file)
   set($('winset'), ramp(t, tw(sc, 'exact quote') - 0.3, 0.5), `translateY(${(1 - easeOut((t - tw(sc, 'exact quote') + 0.3) / 0.5)) * 30}px)`)
-  set($('wno'), ramp(t, tw(sc, 'No phone') - 0.1, 0.3))
+  set($('wno'), ramp(t, tw(sc, 'one action') + 1.2, 0.3))
 }
 
 function drawMaya(t, sc) {
@@ -249,9 +248,11 @@ function drawRing(t, sc) {
   img(D.img.ring)
   const u = clamp((t - sc.start) / (sc.end - sc.start))
   set($('rbg'), 1, `scale(${1.05 + 0.05 * u})`)
-  ;['Press', 'Swipe', 'Hold', 'Double'].forEach((k, i) => {
-    const a = tw(sc, k) - 0.15
-    const on = t >= a && (i === 3 || t < tw(sc, ['Swipe', 'Hold', 'Double', ''][i]) - 0.15)
+  // "Press to act, swipe to cancel, hold to talk." The fourth gesture follows on screen.
+  const at = [tw(sc, 'Press'), tw(sc, 'swipe'), tw(sc, 'hold'), tw(sc, 'hold') + 1.1]
+  at.forEach((_, i) => {
+    const a = at[i] - 0.15
+    const on = t >= a && (i === 3 || t < at[i + 1] - 0.15)
     const el = $('rg' + i)
     set(el, ramp(t, a, 0.3), `scale(${on ? 1.04 : 1})`)
     el.style.borderColor = on ? '#3dff7a' : 'rgba(61,255,122,.3)'
@@ -353,7 +354,7 @@ function drawAnalytics(t, sc) {
   set($('apanel'), ramp(t, sc.start, 0.5), `perspective(1800px) rotateX(${4 - 4 * u}deg) scale(${0.96 + 0.04 * u})`)
   // highlight boxes on the console (panel scale 1520/1600 = .95)
   const k = 0.95, ox = 200, oy = 140
-  const boxes = [[348, 127, 292, 72, tw(sc, 'one and a half')], [1028, 482, 196, 210, tw(sc, 'ten and thirty')], [959, 127, 292, 72, tw(sc, 'acting beat')]]
+  const boxes = [[348, 127, 292, 72, tw(sc, 'how fast')], [1028, 482, 196, 210, tw(sc, 'price did next')], [959, 127, 292, 72, tw(sc, 'acting beat')]]
   boxes.forEach(([x, y, w, h, a], i) => {
     const el = $('ab' + i)
     Object.assign(el.style, { left: ox + x * k - 6 + 'px', top: oy + y * k - 6 + 'px', width: w * k + 12 + 'px', height: h * k + 12 + 'px' })
@@ -376,8 +377,8 @@ function drawSync(t, sc) {
   $('syi-lens').style.imageRendering = 'pixelated'
   $('sy-lens').style.background = '#000'
   const order = ['companion', 'desk', 'telegram', 'notion', 'audit']
-  const at = [sc.start + 0.25, s[2]?.at, s[3]?.at, s[4]?.at, s[5]?.at].map((x, i) => x ?? sc.start + 1 + i * 2.5)
-  const tAll = s[6]?.at ?? sc.end - 3
+  const at = [sc.start + 0.25, tw(sc, 'web console'), tw(sc, 'Telegram'), tw(sc, 'Notion'), tw(sc, 'audit trail')]
+  const tAll = Math.min(sc.end - 1.6, tw(sc, 'audit trail') + 1.1)
   const solo = { phone: [700, 120, 520, 860], wide: [260, 130, 1400, 875], card: [560, 130, 800, 820] }
   const kind = { companion: 'phone', desk: 'wide', telegram: 'card', notion: 'card', audit: 'phone' }
   const grid = { companion: [60, 170, 330, 714], lens: [430, 170, 720, 360], desk: [430, 560, 720, 450], telegram: [1190, 170, 340, 219], notion: [1190, 420, 340, 366], audit: [1570, 170, 300, 650] }
