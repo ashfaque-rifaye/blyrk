@@ -83,7 +83,7 @@ ${script}` }] }],
         },
       },
     })
-    record({ provider: 'gemini-studio', endpoint: ENDPOINT, model: TTS_MODEL, task: 'tts', ...usageOf(res), latencyMs: Date.now() - t0, ok: true })
+    record({ provider: TTS_PROVIDER, endpoint: TTS_ENDPOINT, model: TTS_MODEL, task: 'tts', ...usageOf(res), latencyMs: Date.now() - t0, ok: true })
     const part = res.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data)
     if (!part?.inlineData?.data) throw new Error('No audio in TTS response')
     const bytes = Buffer.from(part.inlineData.data, 'base64')
@@ -95,7 +95,7 @@ ${script}` }] }],
     writeFileSync(outWav, pcmToWav(bytes, rate))
     return bytes.length / 2 / rate
   } catch (err) {
-    record({ provider: 'gemini-studio', endpoint: ENDPOINT, model: TTS_MODEL, task: 'tts', inputTokens: 0, audioTokens: 0, outputTokens: 0, latencyMs: Date.now() - t0, ok: false, error: (err as Error).message.slice(0, 300) })
+    record({ provider: TTS_PROVIDER, endpoint: TTS_ENDPOINT, model: TTS_MODEL, task: 'tts', inputTokens: 0, audioTokens: 0, outputTokens: 0, latencyMs: Date.now() - t0, ok: false, error: (err as Error).message.slice(0, 300) })
     throw err
   }
 }

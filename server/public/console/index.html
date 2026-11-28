@@ -75,6 +75,19 @@
     body[data-show="live"] [data-tab="live"], body[data-show="triggers"] [data-tab="triggers"], body[data-show="audit"] [data-tab="audit"] { display: block; }
   }
   body.embed header .chips, body.embed .controls-card { display: none; }
+  .analytics { grid-column: 1 / -1; scroll-margin-top: 84px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
+  .kpi { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: rgba(255,255,255,.015); }
+  .kpi b { display: block; font: 800 22px Unbounded; }
+  .kpi span { color: var(--mute); font-size: 12px; }
+  #chart { width: 100%; height: 260px; display: block; }
+  table.sig { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+  table.sig th { text-align: left; font: 600 10px Inter; letter-spacing: .16em; text-transform: uppercase; color: var(--mute); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.sig td { padding: 8px; border-bottom: 1px solid #141e19; vertical-align: top; }
+  table.sig td.n { font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+  .dir { font: 700 10px Inter; letter-spacing: .1em; padding: 3px 6px; border-radius: 6px; text-transform: uppercase; }
+  .dir.bear { background: rgba(255,93,108,.16); color: var(--red) } .dir.bull { background: rgba(107,199,255,.16); color: var(--blue) }
+  @media (max-width: 980px) { .kpis { grid-template-columns: repeat(2, 1fr); } body[data-show="analytics"] [data-tab="analytics"] { display: block; } table.sig .q { display: none; } }
 </style>
 </head>
 <body data-show="live">
@@ -87,7 +100,7 @@
   <div class="spacer"></div>
   <div class="chips" id="chips"></div>
 </header>
-<nav class="tabs"><button data-go="live" class="on">Live</button><button data-go="triggers">Triggers</button><button data-go="audit">Activity</button></nav>
+<nav class="tabs"><button data-go="live" class="on">Live</button><button data-go="triggers">Triggers</button><button data-go="analytics">Analytics</button><button data-go="audit">Activity</button></nav>
 
 <main>
   <section class="stats" data-tab="live">
@@ -116,6 +129,21 @@
     </div>
   </section>
 
+  <section class="analytics" data-tab="analytics">
+    <div class="card">
+      <h3>Session analytics <span class="hash" id="anSub">what was said, what the market did, what acting on it earned</span></h3>
+      <div class="kpis">
+        <div class="kpi"><b id="kHit">--</b><span>calls right (30 s later)</span></div>
+        <div class="kpi"><b id="kLat">--</b><span>median quote → verdict</span></div>
+        <div class="kpi"><b id="kMove">--</b><span>market move this session</span></div>
+        <div class="kpi"><b id="kHold">--</b><span>Blyrk vs. just holding</span></div>
+        <div class="kpi"><b id="kAll">--</b><span>if every signal followed</span></div>
+      </div>
+      <svg id="chart" viewBox="0 0 1000 260" preserveAspectRatio="none"></svg>
+      <table class="sig"><thead><tr><th>Time</th><th>Call</th><th class="q">What was said</th><th>Latency</th><th>+10 s</th><th>+30 s</th><th>Right?</th><th>Action</th><th>Edge</th></tr></thead><tbody id="sigRows"><tr><td colspan="9" class="sub">Signals appear here as the event is spoken.</td></tr></tbody></table>
+    </div>
+  </section>
+
   <section data-tab="audit">
     <div class="card">
       <h3>Activity · audit trail <span id="verify" class="hash"></span></h3>
@@ -130,8 +158,10 @@ const $ = id => document.getElementById(id)
 const q = new URLSearchParams(location.search)
 const BASE = q.get('api') || ''
 if (q.get('embed') === '1') document.body.classList.add('embed')
-const fmt = n => n ? Math.round(n).toLocaleString('en-US') : '--'
-const usd = n => (n < 0 ? '-$' : '+$') + Math.abs(n).toFixed(2)
+const fmt = n => n ? (n >= 5000 ? Math.round(n).toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : '--'
+let CCY = '$'
+const usd = n => (n < 0 ? '-' : '+') + CCY + Math.abs(n).toFixed(2)
+const pct = n => n === null || n === undefined ? '–' : (n < 0 ? '▼' : '▲') + Math.abs(n).toFixed(2) + '%'
 const mmss = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0')
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const post = (p, b) => fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json())
@@ -144,6 +174,7 @@ document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
 let snap = null, captions = []
 function renderSnap(s) {
   snap = s
+  CCY = s.ccy || '$'
   const live = s.status === 'live'
   $('status').className = 'pill' + (live ? ' live' : '')
   $('status').lastElementChild.textContent = live ? `LIVE · ${s.scenarioTitle}${s.replay ? ' (replay)' : ''}` : s.status === 'ended' ? 'Session saved' : 'Idle'
@@ -221,12 +252,67 @@ function connect() {
     if (e.type === 'caption') { captions.push(e); renderCaps() }
     if (e.type === 'audit') { addAudit(e.entry); verify() }
     if (e.type === 'signal') { const s = e.signal; lens(s.trigger ? `■ TRIGGER FIRED ${mmss(s.at)}\nIF ${s.trigger.when}\nHEARD "${s.quote}"\n> AUTO ${s.action?.side} ${s.action?.qty} in 3s` : `${s.direction.toUpperCase()} ${'■'.repeat(s.strength)}\n${s.headline.toUpperCase()}\n"${s.quote}"\n${s.action ? '> ' + s.action.label : ''}`) }
-    if (e.type === 'trade') { const t = e.trade; lens(`■ FILLED\n${t.side === 'SELL' ? 'SOLD' : 'BOUGHT'} ${t.qty} @ ${fmt(t.price)}\n${t.venue === 'binance-testnet' ? 'Binance testnet #' + t.orderId : 'paper fill'}\nReflex Guard ${t.guard.map(g => '■ ' + g).join(' ')}`); $('trades').textContent = `last: ${t.side} ${t.qty} @ ${fmt(t.price)}` }
+    if (e.type === 'trade') { const t = e.trade; lens(`■ FILLED\n${t.side === 'SELL' ? 'SOLD' : 'BOUGHT'} ${t.qty} @ ${fmt(t.price)}\n${t.venue === 'binance-testnet' ? 'Binance testnet #' + t.orderId : 'paper broker #' + t.orderId}\nReflex Guard ${t.guard.map(g => '■ ' + g).join(' ')}`); $('trades').textContent = `last: ${t.side} ${t.qty} @ ${fmt(t.price)}` }
     if (e.type === 'armed') lens(`■ WORD TRIGGER ARMED\nIF "${e.trigger.when}"\nTHEN ${e.trigger.side} ${Math.round(e.trigger.fraction * 100)}%`)
     if (e.type === 'guard') lens(`GUARD ■ ${e.text}`)
+    if (e.type === 'recap') pollAnalytics()
     if (e.type === 'recap') lens(`■ SESSION SAVED\n${e.lines.slice(0, 3).join('\n')}`)
   }
 }
+// ---- analytics: price tape + signals + tone, refreshed while a session runs ----
+const BEAR = d => d === 'hawkish' || d === 'risk_off'
+function renderAnalytics(a) {
+  if (!a || !a.tape) return
+  const S = a.summary
+  $('kHit').textContent = S.hitRate === null ? '--' : Math.round(S.hitRate * 100) + '%'
+  $('kLat').textContent = S.medianLatencyMs ? (S.medianLatencyMs / 1000).toFixed(1) + ' s' : '--'
+  $('kMove').innerHTML = `<span class="${S.move < 0 ? 'down' : 'up'}">${pct(S.move)}</span>`
+  $('kHold').innerHTML = `<span class="${S.vsHold < 0 ? 'down' : 'up'}">${usd(S.vsHold)}</span>`
+  $('kAll').innerHTML = `<span class="${S.followAll < 0 ? 'down' : 'up'}">${usd(S.followAll)}</span>`
+  $('anSub').textContent = `${a.title} · ${a.symbol} · ${a.venue === 'paper' ? 'paper broker' : 'Binance testnet'}`
+  const W = 1000, H = 260, top = 14, ph = 170, tb = 200, th = 46
+  const tape = a.tape.length ? a.tape : [{ t: 0, p: 0 }]
+  const t1 = Math.max(10, a.clock, tape[tape.length - 1].t)
+  const ps = tape.map(x => x.p), lo = Math.min(...ps), hi = Math.max(...ps), pad = (hi - lo) * 0.15 || hi * 0.002 || 1
+  const X = t => 40 + (t / t1) * (W - 60), Y = p => top + ph - ((p - lo + pad) / (hi - lo + 2 * pad)) * ph
+  const priceAt = t => { let p = tape[0].p; for (const x of tape) { if (x.t > t) break; p = x.p } return p }
+  const line = tape.map((x, i) => `${i ? 'L' : 'M'}${X(x.t).toFixed(1)},${Y(x.p).toFixed(1)}`).join('')
+  const area = line + `L${X(tape[tape.length - 1].t)},${top + ph}L${X(tape[0].t)},${top + ph}Z`
+  const toneY = v => tb + th / 2 - v * (th / 2)
+  const tone = [{ t: 0, tone: 0 }, ...a.tone, { t: t1, tone: a.tone.length ? a.tone[a.tone.length - 1].tone : 0 }]
+  const toneP = tone.map((x, i) => `${i ? 'H' + X(x.t).toFixed(1) + 'V' : 'M' + X(x.t).toFixed(1) + ','}${toneY(x.tone).toFixed(1)}`).join('')
+  let g = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3dff7a" stop-opacity=".28"/><stop offset="1" stop-color="#3dff7a" stop-opacity="0"/></linearGradient></defs>`
+  g += `<text x="0" y="${top + 10}" fill="#5d7266" font-size="11">${fmt(hi)}</text><text x="0" y="${top + ph}" fill="#5d7266" font-size="11">${fmt(lo)}</text>`
+  g += `<path d="${area}" fill="url(#ga)"/><path d="${line}" fill="none" stroke="#3dff7a" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`
+  for (const [k, s] of a.signals.entries()) {
+    const x = X(s.at), y = Y(priceAt(s.at)), c = BEAR(s.direction) ? '#ff5d6c' : '#6bc7ff', ly = top + 12 + (k % 2) * 16
+    g += `<line x1="${x}" x2="${x}" y1="${top}" y2="${top + ph}" stroke="${c}" stroke-opacity=".35" stroke-dasharray="3 4"/><circle cx="${x}" cy="${y}" r="6" fill="${c}"/>`
+    g += `<text x="${x + 6}" y="${ly}" fill="${c}" font-size="11" font-weight="700">${esc(s.trigger ? '⚡ ' + s.headline : s.headline)}</text>`
+  }
+  for (const t of a.trades) {
+    const x = X(t.at), y = Y(priceAt(t.at)), up = t.side === 'BUY'
+    g += `<path d="M${x - 7},${up ? y + 16 : y - 16}L${x + 7},${up ? y + 16 : y - 16}L${x},${up ? y + 6 : y - 6}Z" fill="#fff"/>`
+  }
+  g += `<text x="0" y="${tb + 10}" fill="#5d7266" font-size="10" letter-spacing="2">DOVE</text><text x="0" y="${tb + th}" fill="#5d7266" font-size="10" letter-spacing="2">HAWK</text>`
+  g += `<line x1="40" x2="${W - 20}" y1="${toneY(0)}" y2="${toneY(0)}" stroke="#1c2a23"/><path d="${toneP}" fill="none" stroke="#b69cff" stroke-width="2" vector-effect="non-scaling-stroke"/>`
+  $('chart').innerHTML = g
+  $('sigRows').innerHTML = a.signals.length ? a.signals.map(s => `<tr>
+    <td class="n">${mmss(s.at)}</td>
+    <td><span class="dir ${BEAR(s.direction) ? 'bear' : 'bull'}">${s.direction.replace('_', ' ')}</span>${s.trigger ? '<div class="sub">⚡ trigger</div>' : ''}</td>
+    <td class="q">“${esc(s.quote)}”<div class="sub">${esc(s.headline)}</div></td>
+    <td class="n">${s.latencyMs ? (s.latencyMs / 1000).toFixed(1) + ' s' : '–'}</td>
+    <td class="n ${s.m10 < 0 ? 'down' : 'up'}">${pct(s.m10)}</td><td class="n ${s.m30 < 0 ? 'down' : 'up'}">${pct(s.m30)}</td>
+    <td>${s.right === null ? '<span class="sub">pending</span>' : s.right ? '<span class="ok">✓ right</span>' : '<span class="bad">✗</span>'}</td>
+    <td class="n">${s.action ? esc(s.action) + (s.acted ? ' ✓' : ' <span class="sub">skipped</span>') : '–'}</td>
+    <td class="n ${s.edge < 0 ? 'down' : 'up'}">${s.edge === null ? '–' : usd(s.edge)}</td></tr>`).join('') : '<tr><td colspan="9" class="sub">Signals appear here as the event is spoken.</td></tr>'
+}
+async function pollAnalytics() {
+  const a = await fetch(BASE + '/api/analytics').then(r => r.json()).catch(() => null)
+  if (a) renderAnalytics(a)
+}
+setInterval(() => { if (snap?.status === 'live') pollAnalytics() }, 2000)
+pollAnalytics()
+
 fetch(BASE + '/api/audit?limit=150').then(r => r.json()).then(j => { for (const e of j.entries) addAudit(e, true); renderSessions() }).catch(() => {})
 verify()
 renderCaps()

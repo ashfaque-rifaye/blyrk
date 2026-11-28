@@ -12,6 +12,7 @@ export interface Signal {
   quote: string // exact words, <= 70 chars
   why: string
   priceAtSignal: number // the glasses show the live move since the quote
+  latencyMs?: number // caption received -> verdict
   action: SuggestedAction | null
   trigger?: { id: string; when: string; source: Trigger['source'] } // set when a word trigger fired
 }
@@ -55,6 +56,8 @@ export interface Snapshot {
   replay: boolean
   symbol: string
   base: string
+  venue: 'binance-testnet' | 'paper'
+  ccy: string
   scenarioId: string
   scenarioTitle: string
   scenarios: { id: string; name: string; base: string }[]

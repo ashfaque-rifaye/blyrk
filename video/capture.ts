@@ -26,7 +26,7 @@ const t0 = Date.now()
 const now = () => (Date.now() - t0) / 1000
 const events: { t: number; e: any }[] = []
 const frames: { t: number; file: string }[] = []
-const surfaces: Record<string, { t: number; file: string }[]> = { desk: [], phone: [] }
+const surfaces: Record<string, { t: number; file: string }[]> = { desk: [], phone: [], analytics: [] }
 let running = true
 const log = (m: string) => console.log(`[capture ${now().toFixed(1).padStart(5)}s] ${m}`)
 
@@ -62,6 +62,7 @@ async function recordSurfaces() {
   }
   const desk = await open('desk', `${API}/console/`, 1600, 1000, 1)
   const phone = await open('phone', `${API}/console/?embed=1`, 390, 844, 2)
+  const analytics = await open('analytics', `${API}/console/`, 1600, 900, 1)
   let i = 0
   const shoot = async (name: string, page: Page) => {
     const file = `f${String(i).padStart(5, '0')}.jpg`
@@ -72,7 +73,8 @@ async function recordSurfaces() {
     const ts = Date.now()
     // The phone view follows the action: activity tab once trades start.
     if (events.some(x => x.e.type === 'trade') && i % 30 === 0) await phone.evaluate(() => (document.querySelector('[data-go="audit"]') as HTMLElement)?.click()).catch(() => {})
-    await Promise.all([shoot('desk', desk), shoot('phone', phone)]).catch(() => {})
+    if (i % 15 === 0) await analytics.evaluate(() => document.querySelector('.analytics')?.scrollIntoView({ block: 'start' })).catch(() => {})
+    await Promise.all([shoot('desk', desk), shoot('phone', phone), shoot('analytics', analytics)]).catch(() => {})
     i++
     await sleep(Math.max(0, 330 - (Date.now() - ts)))
   }
@@ -110,7 +112,8 @@ function onEvent(e: any) {
     signals++
     log(`signal ${signals}: ${e.signal.direction} ${e.signal.headline}${e.signal.trigger ? ' [TRIGGER]' : ''}`)
     // Triggers auto-execute on the lens; tap the first plain signal that offers an action.
-    if (!e.signal.trigger && e.signal.action) setTimeout(() => press('click'), 2600)
+    // (Earnings: the wearer lets the bounce signal pass; a tap would land on the fill screen's undo.)
+    if (!e.signal.trigger && e.signal.action && scenario !== 'earnings') setTimeout(() => press('click'), 2600)
   }
   if (e.type === 'trade') log(`trade ${e.trade.side} ${e.trade.qty} @ ${Math.round(e.trade.price)}`)
   if (e.type === 'recap') log('recap')
@@ -144,11 +147,13 @@ async function main() {
     cpi: 'If they say the trend is still lower, buy back half',
     devcall: 'If they say the original date could hold, buy back half',
     desk: 'If they mention a perpetual futures listing, buy back half',
+    earnings: 'If they mention negative cash flow or drawing on credit, sell another quarter',
+    repo: 'If they cut the repo rate, buy a quarter',
   }
   await say(armText[scenario] ?? armText.fomc)
   await sleep(4200)
 
-  const idx = ['fomc', 'cpi', 'devcall', 'desk'].indexOf(scenario) + 1
+  const idx = ['fomc', 'cpi', 'devcall', 'desk', 'earnings', 'repo'].indexOf(scenario) + 1
   log(`picker: select item ${idx}`)
   for (let i = 0; i < idx; i++) {
     await press('down')
@@ -165,7 +170,7 @@ async function main() {
     if (s.status === 'live' && s.clock > 8 && lastAt > 0) {
       const script = events.filter(x => x.e.type === 'caption')
       const sinceLast = now() - script[script.length - 1].t
-      if (sinceLast > 6.5 && !ended) {
+      if (sinceLast > 9.5 && !ended) {
         ended = true
         log('double-tap: end session')
         await press('double_click')

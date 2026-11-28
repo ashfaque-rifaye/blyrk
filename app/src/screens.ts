@@ -21,9 +21,16 @@ export const LAYOUT = {
 const BODY_CHARS = 56
 const BODY_LINES = 6
 
+// Quote currency of the active scenario. The G2 font has no rupee glyph, so ₹ shows as Rs.
+let CCY = '$'
+export function setCcy(c?: string) {
+  CCY = c === '₹' ? 'Rs' : c || '$'
+}
+
 export const fmt = {
-  price: (n: number) => (n ? Math.round(n).toLocaleString('en-US') : '--'),
-  usd: (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`,
+  // Crypto prints whole dollars; stocks need cents.
+  price: (n: number) => (n ? (n >= 5000 ? Math.round(n).toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : '--'),
+  usd: (n: number) => `${n < 0 ? '-' : '+'}${CCY}${Math.abs(n).toFixed(2)}`,
   pct: (n: number) => `${n < 0 ? '▼' : '▲'}${Math.abs(n).toFixed(2)}%`,
   clock: (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`,
   qty: (n: number) => String(Math.round(n * 1e5) / 1e5),
@@ -155,7 +162,7 @@ export function sending(s: Snapshot, a: SuggestedAction): Frame {
   return {
     hdrL: '... SENDING',
     hdrR: priceTag(s),
-    body: `${a.side} ${fmt.qty(a.qty)} ${base(s)}\n\nMarket order to Binance testnet...`,
+    body: `${a.side} ${fmt.qty(a.qty)} ${base(s)}\n\n${s.venue === 'paper' ? 'Market order to the paper broker...' : 'Market order to Binance testnet...'}`,
     foot: '',
   }
 }
@@ -166,7 +173,7 @@ export function filled(s: Snapshot, t: Trade, telegram: boolean, undoLeft: numbe
     hdrR: priceTag(s),
     body: [
       `${t.side === 'SELL' ? 'SOLD' : 'BOUGHT'} ${fmt.qty(t.qty)} ${base(s)} @ ${fmt.price(t.price)}`,
-      t.venue === 'binance-testnet' ? `Binance testnet  #${t.orderId}` : 'Paper fill (no testnet keys)',
+      t.venue === 'binance-testnet' ? `Binance testnet  #${t.orderId}` : `Paper broker  #${t.orderId ?? '-'}`,
       `Reflex Guard ${t.guard.map(g => `■ ${g}`).join(' ')}`,
       telegram ? 'Trade card posted to Telegram' : 'Telegram: not connected',
       posLine(s),

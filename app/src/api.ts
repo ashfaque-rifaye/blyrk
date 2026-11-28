@@ -50,6 +50,8 @@ export interface Snapshot {
   replay: boolean
   symbol: string
   base: string
+  venue?: 'binance-testnet' | 'paper'
+  ccy?: string
   scenarioId: string
   scenarioTitle: string
   scenarios: { id: string; name: string; base: string }[]

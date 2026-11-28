@@ -40,6 +40,12 @@ const STYLE =
   'Read this as a natural, real-time conversation at a brisk, realistic pace. ' +
   'Leave a clear half-second pause between speakers, and no long pauses inside a line.'
 
+// Per-event direction so speakers sound like real people in the room, not announcers.
+const FLAVOR: Record<string, string> = {
+  earnings: 'This is a live quarterly earnings conference call. Alex is the chief executive, confident and polished; Sam is the chief financial officer, careful and precise. They sound like real executives on a call, not radio voices.',
+  repo: 'This is a live central bank policy announcement in India. Alex is the governor, measured and formal, with a natural Indian English accent. Sam is a journalist asking a short question from the floor.',
+}
+
 let first = true
 for (const sc of SCENARIOS.filter(s => !only || s.id === only)) {
   const dir = `${root}/${sc.id}`
@@ -51,7 +57,7 @@ for (const sc of SCENARIOS.filter(s => !only || s.id === only)) {
   if (!first) await sleep(21000) // free-tier pacing: 3 requests per minute
   first = false
   const full = `${dir}/full.wav`
-  const total = await ttsDialogue(script, Object.fromEntries(names.map(n => [alias[n], sc.voices[n]])), full, STYLE)
+  const total = await ttsDialogue(script, Object.fromEntries(names.map(n => [alias[n], sc.voices[n]])), full, `${STYLE} ${FLAVOR[sc.id] ?? ''}`)
 
   // Cut points: the N-1 longest pauses, in time order.
   const n = sc.lines.length

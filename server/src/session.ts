@@ -14,7 +14,9 @@ import { audit, setAuditSession, recent as auditRecent, verify as auditVerify, t
 const shortId = () => randomUUID().slice(0, 8)
 const round5 = (n: number) => Math.round(n * 1e5) / 1e5
 const roundTo = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d
-const usd = (n: number) => `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`
+// Quote currency of the active scenario ('$' or '₹'); set on select/start.
+let CCY = '$'
+const usd = (n: number) => `${n < 0 ? '-' : '+'}${CCY}${Math.abs(n).toFixed(2)}`
 const px = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 const bearish = (d: Signal['direction']) => d === 'hawkish' || d === 'risk_off'
@@ -45,6 +47,8 @@ class Session {
   realized = 0
   entry0 = 0 // entry price of the starting position, for "vs. holding"
   tone = 0
+  tape: { t: number; p: number }[] = [] // ~1 sample/s, for analytics
+  toneLine: { t: number; tone: number }[] = []
   captions: Caption[] = []
   signals: Signal[] = []
   trades: Trade[] = []
@@ -83,6 +87,8 @@ class Session {
       replay: this.replay,
       symbol: this.sc.symbol,
       base: this.sc.base,
+      venue: this.paper ? 'paper' : 'binance-testnet',
+      ccy: CCY,
       scenarioId: this.sc.id,
       scenarioTitle: this.sc.title,
       scenarios: SCENARIOS.map(x => ({ id: x.id, name: x.name, base: x.base })),
@@ -113,7 +119,18 @@ class Session {
   // Lifecycle
   // -------------------------------------------------------------------------
 
+  get paper() {
+    return this.sc.venue === 'paper'
+  }
+
   async refreshPrice() {
+    if (this.paper) {
+      // Stocks run on Blyrk's paper broker: the replay tape starts at the reference price.
+      this.dayChangePct = 0
+      if (!this.basePrice) this.basePrice = this.price = this.sc.refPrice ?? 100
+      if (!this.position.entry) this.position.entry = this.price
+      return
+    }
     try {
       const t = await ticker(this.sc.symbol)
       this.dayChangePct = t.changePct
@@ -129,6 +146,7 @@ class Session {
   async select(id: string) {
     if (this.status === 'live') return
     this.sc = scenario(id)
+    CCY = this.sc.ccy ?? '$'
     this.eventName = this.sc.name
     Object.assign(this, { basePrice: 0, price: 0, position: { qty: this.sc.startQty, entry: config.startEntryPrice }, startQty: this.sc.startQty })
     await this.refreshPrice()
@@ -138,6 +156,7 @@ class Session {
   async start(source: 'demo' | 'mic', eventName?: string, scenarioId?: string, tour = false) {
     this.stop()
     const sc = scenarioId ? scenario(scenarioId) : this.sc
+    CCY = sc.ccy ?? '$'
     Object.assign(this, {
       sc,
       script: scriptOf(sc),
@@ -151,6 +170,8 @@ class Session {
       tapePct: 0,
       realized: 0,
       tone: 0,
+      tape: [],
+      toneLine: [],
       captions: [],
       signals: [],
       trades: [],
@@ -215,6 +236,10 @@ class Session {
       const noise = (Math.random() - 0.5) * 0.02
       this.price = round5(this.basePrice * (1 + (this.tapePct + noise) / 100))
     }
+    if (this.status === 'live' && this.price) {
+      const t = Math.round(this.clock * 10) / 10
+      if (!this.tape.length || t - this.tape[this.tape.length - 1].t >= 1) this.tape.push({ t, p: this.price })
+    }
     emit({ type: 'snapshot', snapshot: this.snapshot() })
   }
 
@@ -255,6 +280,7 @@ class Session {
     try {
       const context = this.captions.slice(0, -1).map(x => `${x.who}: ${x.text}`)
       const flagged = this.signals.map(s => `${s.direction}: ${s.headline}`)
+      const t0 = Date.now()
       const d = await detectSignal(context, `${c.who}: ${c.text}`, flagged, this.armed)
       if (!d || this.status !== 'live') return
       const trig = d.triggerId ? this.armed.find(t => t.id === d.triggerId) : undefined
@@ -275,12 +301,14 @@ class Session {
         quote: d.quote,
         why: d.why,
         priceAtSignal: this.price,
+        latencyMs: Date.now() - t0,
         action,
         trigger: trig ? { id: trig.id, when: trig.when, source: trig.source } : undefined,
       }
       this.signals.push(signal)
       // Hawk-Dove meter: each signal pushes the needle by its strength.
       this.tone = clamp(this.tone + (bearish(d.direction) ? -1 : 1) * 0.2 * d.strength, -1, 1)
+      this.toneLine.push({ t: c.at, tone: this.tone })
       emit({ type: 'signal', signal })
       audit('ai', 'signal.detected', `${d.direction.toUpperCase()} · ${d.headline} — "${d.quote}"`, {
         signal: signal.id, direction: d.direction, strength: d.strength, quote: d.quote, price: this.price, suggested: action,
@@ -353,7 +381,8 @@ class Session {
       throw new GuardError(msg)
     }
     const passed: string[] = []
-    const notional = qty * this.price
+    const fx = this.sc.fx ?? 1 // guard limits are in USD
+    const notional = qty * this.price * fx
     if (notional > config.guardMaxOrderUsd) fail(`order $${Math.round(notional)} > max $${config.guardMaxOrderUsd}`)
     passed.push('size')
     const recent = this.trades.filter(t => this.clock - t.at < 60 && !t.reason.startsWith('Undo')).length
@@ -361,10 +390,10 @@ class Session {
     passed.push('pace')
     if (signal?.priceAtSignal) {
       const drift = (Math.abs(this.price - signal.priceAtSignal) / signal.priceAtSignal) * 100
-      if (drift > config.guardMaxDriftPct) fail(`price moved ${drift.toFixed(2)}% since quote`)
+      if (drift > (this.sc.maxDriftPct ?? config.guardMaxDriftPct)) fail(`price moved ${drift.toFixed(2)}% since quote`)
     }
     passed.push('drift')
-    if (side === 'BUY' && this.pnl < -config.guardMaxSessionLossUsd) fail(`session loss limit, no adding`)
+    if (side === 'BUY' && this.pnl * fx < -config.guardMaxSessionLossUsd) fail(`session loss limit, no adding`)
     passed.push('loss')
     return passed
   }
@@ -382,7 +411,8 @@ class Session {
     let venue: Trade['venue'] = 'paper'
     let orderId: string | undefined
     let price = this.price
-    if (has.binance()) {
+    if (this.paper) orderId = `P-${randomUUID().slice(0, 6).toUpperCase()}`
+    else if (has.binance()) {
       try {
         const fill = await marketOrder(this.sc.symbol, side, qty, this.sc.qtyDecimals)
         venue = 'binance-testnet'
@@ -409,7 +439,7 @@ class Session {
       guard,
     }
     this.trades.push(trade)
-    audit(opts.actor ?? 'wearer', 'order.filled', `${side} ${qty} ${this.sc.base} @ ${px(price)} · ${venue === 'binance-testnet' ? `Binance testnet #${orderId}` : 'paper fill'} · ${reason}`, {
+    audit(opts.actor ?? 'wearer', 'order.filled', `${side} ${qty} ${this.sc.base} @ ${px(price)} · ${venue === 'binance-testnet' ? `Binance testnet #${orderId}` : `paper broker #${orderId}`} · ${reason}`, {
       trade: trade.id, side, qty, price, venue, orderId, reason, signal: opts.signal?.id, guard,
     })
 
@@ -421,7 +451,7 @@ class Session {
         trig ? `⚡ Word trigger: <i>if ${tg.esc(trig.when)}</i>` : '',
         `${tg.esc(this.eventName)} · ${fmtClock(trade.at)} · ${tg.esc(reason)}`,
         `Position ${this.position.qty} · P&amp;L ${usd(this.pnl)}`,
-        venue === 'binance-testnet' ? `Binance testnet · order ${orderId}` : 'Paper fill',
+        venue === 'binance-testnet' ? `Binance testnet · order ${orderId}` : `Paper broker (simulated) · order ${orderId}`,
         `🛡 Reflex Guard: ${guard.join(' · ')}`,
         '— sent from Even G2 via Blyrk',
       ]
@@ -560,6 +590,55 @@ class Session {
     return { ...this.signalEdges(), vsHold: this.pnl - passive, followAll }
   }
 
+  /**
+   * Session analytics: the price tape, the tone line, and for every signal how
+   * fast Blyrk called it, what the market did 10 s and 30 s later, whether the
+   * call was right, and what acting on it earned (or would have).
+   */
+  analytics() {
+    const priceAt = (t: number) => {
+      let p = this.tape[0]?.p ?? this.price
+      for (const x of this.tape) {
+        if (x.t > t) break
+        p = x.p
+      }
+      return p
+    }
+    const now = this.clock
+    const edges = this.signalEdges()
+    const rows = this.signals.map(s => {
+      const move = (dt: number) => (s.at + dt <= now ? ((priceAt(s.at + dt) - s.priceAtSignal) / s.priceAtSignal) * 100 : null)
+      const m10 = move(10)
+      const m30 = move(30)
+      const ref = m30 ?? m10
+      const right = ref === null ? null : bearish(s.direction) ? ref < 0 : ref > 0
+      const edge = edges.rows.find(r => r.signal.id === s.id)
+      const trade = this.trades.find(t => t.signalId === s.id && !t.undone)
+      return {
+        id: s.id, at: s.at, direction: s.direction, strength: s.strength, headline: s.headline, quote: s.quote,
+        trigger: s.trigger?.when, latencyMs: s.latencyMs, price: s.priceAtSignal, m10, m30, right,
+        action: s.action ? `${s.action.side} ${s.action.qty}` : null, acted: !!trade, edge: edge?.edge ?? null,
+      }
+    })
+    const judged = rows.filter(r => r.right !== null)
+    const lat = rows.map(r => r.latencyMs ?? 0).filter(Boolean).sort((a, b) => a - b)
+    const al = this.alpha()
+    return {
+      status: this.status, scenario: this.sc.id, title: this.sc.title, symbol: this.sc.symbol, ccy: CCY,
+      venue: this.paper ? 'paper' : 'binance-testnet', clock: Math.round(now),
+      tape: this.tape, tone: this.toneLine,
+      trades: this.trades.map(t => ({ at: t.at, side: t.side, qty: t.qty, price: t.price, venue: t.venue, orderId: t.orderId, undone: !!t.undone })),
+      signals: rows,
+      summary: {
+        signals: rows.length,
+        hitRate: judged.length ? judged.filter(r => r.right).length / judged.length : null,
+        medianLatencyMs: lat.length ? lat[Math.floor(lat.length / 2)] : null,
+        pnl: this.pnl, vsHold: al.vsHold, followAll: al.followAll, acted: al.acted, skipped: al.ghost,
+        move: this.basePrice ? ((this.price - this.basePrice) / this.basePrice) * 100 : 0,
+      },
+    }
+  }
+
   private signalEdges() {
     const end = this.price
     const rows = this.signals
@@ -642,7 +721,7 @@ class Session {
       ...(this.trades.length
         ? this.trades.map(t =>
             nb.bullet(
-              `${fmtClock(t.at)} · ${t.side} ${t.qty} @ ${px(t.price)} · ${t.reason} · ${t.venue === 'binance-testnet' ? `Binance testnet #${t.orderId}` : 'paper'} · guard ${t.guard.join('/')}`,
+              `${fmtClock(t.at)} · ${t.side} ${t.qty} @ ${px(t.price)} · ${t.reason} · ${t.venue === 'binance-testnet' ? `Binance testnet #${t.orderId}` : `paper #${t.orderId ?? ''}`} · guard ${t.guard.join('/')}`,
             ),
           )
         : [nb.p('No trades.')]),

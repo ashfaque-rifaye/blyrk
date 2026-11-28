@@ -17,8 +17,14 @@ export interface Scenario {
   name: string // short, fits the lens header
   title: string // full title for menus / broadcast
   kind: string // what kind of event
-  symbol: string // Binance symbol
+  symbol: string // Binance symbol, or the stock ticker for paper venues
   base: string // asset, e.g. BTC
+  /** 'binance' trades on Binance Spot Testnet; 'paper' is Blyrk's simulated broker (stocks). */
+  venue?: 'binance' | 'paper'
+  refPrice?: number // paper venues: reference price at the start of the replay
+  ccy?: string // quote currency symbol, default '$'
+  fx?: number // USD per 1 unit of quote currency (Reflex Guard limits are in USD)
+  maxDriftPct?: number // Reflex Guard stale-quote limit; single stocks gap harder than BTC
   startQty: number
   qtyDecimals: number
   playbook: string[] // word triggers armed at start
@@ -117,6 +123,58 @@ export const SCENARIOS: Scenario[] = [
       { who: 'TG @desk_lead', text: 'Market makers are already leaning short into it.', pct: -2.2 },
       { who: 'TG @analyst', text: 'Update. A major exchange just confirmed perpetual futures listing for it.', pct: -0.9 },
       { who: 'TG @desk_lead', text: 'That should absorb the unlock. Funding is flipping positive.', pct: 0.4 },
+    ],
+  },
+  {
+    id: 'earnings',
+    name: 'Q4 earnings call',
+    title: 'Northwind Semiconductor Q4 earnings call',
+    kind: 'Earnings call, guidance and Q&A',
+    symbol: 'NWSC',
+    base: 'NWSC',
+    venue: 'paper',
+    refPrice: 142.8,
+    maxDriftPct: 3,
+    startQty: 60,
+    qtyDecimals: 0,
+    playbook: ['If they cut guidance, sell 50%'],
+    voices: { CEO: 'Charon', CFO: 'Kore' },
+    lines: [
+      { who: 'CEO', text: 'Thanks everyone for joining the Northwind Semiconductor fourth quarter call.' },
+      { who: 'CEO', text: 'Fourth quarter revenue was a record four point two billion dollars, up eighteen percent.', pct: 0.7 },
+      { who: 'CEO', text: 'Earnings per share came in at one forty one, ahead of the street.', pct: 1.2 },
+      { who: 'CFO', text: 'Turning to the outlook. We are lowering first quarter revenue guidance to three point six billion.', pct: -2.6 },
+      { who: 'CFO', text: 'Two large data center customers have pushed their orders into the second half.', pct: -3.8 },
+      { who: 'CFO', text: 'Inventory is up forty percent, and free cash flow turned negative this quarter.', pct: -5.2 },
+      { who: 'CEO', text: 'We drew on our credit line to fund the new fab, as planned.', pct: -5.9 },
+      { who: 'CEO', text: 'Bookings for our next generation chip are the strongest in our history.', pct: -4.1 },
+      { who: 'CFO', text: 'We expect margins to recover in the second half of the year.', pct: -3.6 },
+    ],
+  },
+  {
+    id: 'repo',
+    name: 'Repo rate decision',
+    title: 'Central bank repo rate decision',
+    kind: 'Monetary policy statement',
+    symbol: 'KSTRL',
+    base: 'KSTRL',
+    venue: 'paper',
+    refPrice: 1284,
+    ccy: '₹',
+    fx: 0.0116,
+    maxDriftPct: 2.5,
+    startQty: 400,
+    qtyDecimals: 0,
+    playbook: ['If the governor signals more cuts ahead, buy 25%'],
+    voices: { GOVERNOR: 'Iapetus', REPORTER: 'Aoede' },
+    lines: [
+      { who: 'GOVERNOR', text: 'Good morning. The Monetary Policy Committee met over the last three days.' },
+      { who: 'GOVERNOR', text: 'The committee voted five to one to reduce the policy repo rate by twenty five basis points, to five percent.', pct: 1.3 },
+      { who: 'GOVERNOR', text: 'The stance changes from neutral to accommodative.', pct: 2.4 },
+      { who: 'GOVERNOR', text: 'We are also cutting the cash reserve ratio by fifty basis points, to release liquidity to the banks.', pct: 3.5 },
+      { who: 'REPORTER', text: 'Governor, is there room for further cuts?' },
+      { who: 'GOVERNOR', text: 'Inflation is well below target. We have room, and we will use it if growth needs support.', pct: 4.2 },
+      { who: 'GOVERNOR', text: 'Thank you.', pct: 3.9 },
     ],
   },
 ]

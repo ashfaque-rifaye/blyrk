@@ -15,7 +15,7 @@ import {
 } from '@evenrealities/even_hub_sdk'
 import { api, connect, type ServerEvent, type Signal, type Snapshot, type SuggestedAction, type Trade } from './api'
 import * as screens from './screens'
-import { LAYOUT, type Frame } from './screens'
+import { LAYOUT, setCcy, type Frame } from './screens'
 import { PcmBuffer } from './audio'
 import { companion, enableAudioByDefault } from './companion'
 
@@ -67,6 +67,8 @@ const FALLBACK_SCENARIOS = [
   { id: 'cpi', name: 'CPI print', base: 'BTC' },
   { id: 'devcall', name: 'Core devs call', base: 'ETH' },
   { id: 'desk', name: 'Desk voice notes', base: 'SOL' },
+  { id: 'earnings', name: 'Q4 earnings call', base: 'NWSC' },
+  { id: 'repo', name: 'Repo rate decision', base: 'KSTRL' },
 ]
 type Pick = { label: string; run: () => void }
 function picks(): Pick[] {
@@ -184,10 +186,22 @@ const st = {
   toastUntil: 0,
   returnAt: 0,
   autoAt: null as number | null, // word trigger auto-execute deadline
+  queued: null as Signal | null, // a word trigger that fired while an order was on screen
   armedView: null as { when: string; side: string; fraction: number } | null,
   voiceReturn: 'live' as Mode,
   lastGuard: '',
   tips: new Set<string>(), // guided tour: tips already shown
+}
+
+function showSignal(sig: Signal) {
+  if (st.queued?.id === sig.id) st.queued = null
+  st.signal = sig
+  st.signalUntil = Date.now() + SIGNAL_SECONDS * 1000
+  // A fired word trigger executes on its own after a short, cancellable countdown.
+  st.autoAt = sig.trigger && sig.action ? Date.now() + TRIGGER_AUTO_SECONDS * 1000 : null
+  go('signal')
+  if (sig.trigger) tip('trigger', 'your word trigger heard it · swipe = cancel')
+  else tip('signal', 'Claude flagged it · tap = act · swipe = skip')
 }
 
 const TRIGGER_AUTO_SECONDS = 3
@@ -293,7 +307,11 @@ setInterval(() => {
   }
   if (st.mode === 'signal' && now > st.signalUntil) go('live')
   if (st.mode === 'armed' && now > st.returnAt) go(st.snap?.status === 'live' ? 'live' : 'picker')
-  if (st.mode === 'filled' && now > st.undoUntil + 1500) go('live')
+  if (st.mode === 'filled' && now > st.undoUntil + 1500) {
+    // A word trigger that fired during the fill screen runs now, with its full countdown.
+    if (st.queued) showSignal(st.queued)
+    else go('live')
+  }
   if (st.mode === 'command' && !st.pending && st.returnAt && now > st.returnAt) go(st.snap?.status === 'live' ? 'live' : 'picker')
   render()
 }, 500)
@@ -315,6 +333,7 @@ function onServer(e: ServerEvent) {
   switch (e.type) {
     case 'snapshot':
       st.snap = e.snapshot
+      setCcy(e.snapshot.ccy)
       // Resync: resume a live session after a reload or an Android WebView
       // suspend; drop back to the picker if the session is gone.
       if (e.snapshot.status === 'live' && st.mode === 'picker') st.mode = 'live'
@@ -326,17 +345,17 @@ function onServer(e: ServerEvent) {
       break
     case 'signal':
       // A new signal interrupts the live view, never an order in flight.
-      // A word trigger counting down to execution is never interrupted.
-      if (st.mode === 'signal' && st.autoAt) break
-      if (['live', 'signal', 'command', 'armed'].includes(st.mode)) {
-        st.signal = e.signal
-        st.signalUntil = Date.now() + SIGNAL_SECONDS * 1000
-        // A fired word trigger executes on its own after a short, cancellable countdown.
-        st.autoAt = e.signal.trigger && e.signal.action ? Date.now() + TRIGGER_AUTO_SECONDS * 1000 : null
-        go('signal')
-        if (e.signal.trigger) tip('trigger', 'your word trigger heard it · swipe = cancel')
-        else tip('signal', 'Claude flagged it · tap = act · swipe = skip')
+      // A word trigger counting down to execution is never interrupted; one
+      // that fires while an order is on screen waits its turn instead of being lost.
+      if (st.mode === 'signal' && st.autoAt) {
+        if (e.signal.trigger) st.queued = e.signal
+        break
       }
+      if (['sending', 'filled'].includes(st.mode)) {
+        if (e.signal.trigger) st.queued = e.signal
+        break
+      }
+      if (['live', 'signal', 'command', 'armed'].includes(st.mode)) showSignal(e.signal)
       break
     case 'armed':
       st.armedView = { when: e.trigger.when, side: e.trigger.side, fraction: e.trigger.fraction }

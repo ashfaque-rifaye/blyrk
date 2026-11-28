@@ -73,6 +73,9 @@ app.post('/api/signal/:id/execute', wrap(async req => ({ trade: await session.ex
 app.post('/api/signal/:id/skip', wrap(async req => void session.skip(String(req.params.id), !!req.body?.cancel)))
 
 // Audit trail (synced to the glasses' phone companion, the web console and Notion).
+app.get('/api/analytics', (_req, res) => {
+  res.json(session.analytics())
+})
 app.get('/api/audit', (req, res) => res.json({ ok: true, entries: auditRecent(Number(req.query.limit ?? 200), req.query.session ? String(req.query.session) : undefined) }))
 app.get('/api/audit/verify', (_req, res) => res.json(auditVerify()))
 // The web console: the same live session, triggers and audit trail, from any browser.
