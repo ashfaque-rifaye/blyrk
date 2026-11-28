@@ -58,15 +58,20 @@ interface EndpointHealth {
 }
 
 const FILE = new URL('../usage.json', import.meta.url)
-const state: {
+type Ledger = {
   since: string
   totalCostUsd: number
   byModel: Record<string, ModelTotals>
   endpoints: Record<string, EndpointHealth>
   recent: CallRecord[]
-} = load()
+}
+let state: Ledger = load()
+// Records made by this process and not yet merged into usage.json. Several
+// processes (the server, npm run eval/voices/...) share the ledger, so each
+// save re-reads the file and adds only its own new records.
+let pending: CallRecord[] = []
 
-function load() {
+function load(): Ledger {
   try {
     if (existsSync(FILE)) return JSON.parse(readFileSync(FILE, 'utf8'))
   } catch {
@@ -81,7 +86,11 @@ function save() {
   saveTimer = setTimeout(() => {
     saveTimer = null
     try {
-      writeFileSync(FILE, JSON.stringify(state, null, 2))
+      const disk = load()
+      for (const rec of pending) apply(disk, rec)
+      writeFileSync(FILE, JSON.stringify(disk, null, 2))
+      state = disk
+      pending = []
     } catch (err) {
       console.warn('[usage] could not save usage.json:', (err as Error).message)
     }
@@ -110,7 +119,22 @@ export function preflight(endpoint: string) {
 export function record(r: Omit<CallRecord, 'ts' | 'costUsd'>) {
   const costUsd = r.ok ? priceOf(r.model, r.inputTokens, r.audioTokens, r.outputTokens) : 0
   const rec: CallRecord = { ts: new Date().toISOString(), ...r, costUsd: Number.isFinite(costUsd) ? costUsd : 0 }
+  apply(state, rec)
+  pending.push(rec)
+  save()
 
+  const tag = r.ok ? 'ok ' : 'ERR'
+  console.log(
+    `[usage] ${tag} ${r.task.padEnd(7)} ${r.model.padEnd(22)} in=${r.inputTokens}${r.audioTokens ? `(audio ${r.audioTokens})` : ''} out=${r.outputTokens} ` +
+      `$${rec.costUsd.toFixed(6)} ${r.latencyMs}ms ${r.endpoint} · total $${state.totalCostUsd.toFixed(4)} / $${config.usageBudgetUsd.toFixed(2)}` +
+      (r.ok ? '' : ` · ${r.error}`),
+  )
+  return rec
+}
+
+/** Fold one call record into a ledger (in memory, or the file being merged). */
+function apply(state: Ledger, rec: CallRecord) {
+  const r = rec
   const m = (state.byModel[r.model] ??= { calls: 0, errors: 0, inputTokens: 0, audioTokens: 0, outputTokens: 0, costUsd: 0 })
   m.calls++
   if (!r.ok) m.errors++
@@ -147,15 +171,6 @@ export function record(r: Omit<CallRecord, 'ts' | 'costUsd'>) {
 
   state.recent.push(rec)
   if (state.recent.length > 200) state.recent.splice(0, state.recent.length - 200)
-  save()
-
-  const tag = r.ok ? 'ok ' : 'ERR'
-  console.log(
-    `[usage] ${tag} ${r.task.padEnd(7)} ${r.model.padEnd(22)} in=${r.inputTokens}${r.audioTokens ? `(audio ${r.audioTokens})` : ''} out=${r.outputTokens} ` +
-      `$${rec.costUsd.toFixed(6)} ${r.latencyMs}ms ${r.endpoint} · total $${state.totalCostUsd.toFixed(4)} / $${config.usageBudgetUsd.toFixed(2)}` +
-      (r.ok ? '' : ` · ${r.error}`),
-  )
-  return rec
 }
 
 export function report() {
