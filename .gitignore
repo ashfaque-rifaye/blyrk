@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+*.ehpk
+
+# Secrets — never commit API keys (hackathon rule)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs / OS / editor
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
