@@ -78,6 +78,8 @@ if (previewAt) {
 }
 
 const silent = join(OUT, 'video-silent.mp4')
+const mixOnly = args.includes('--mix-only')
+if (!mixOnly) {
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
   '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', silent], { stdio: ['pipe', 'inherit', 'inherit'] })
 const n = Math.ceil(TOTAL * FPS)
@@ -90,6 +92,7 @@ for (let i = 0; i < n; i++) {
 }
 ff.stdin.end()
 await new Promise(r => ff.on('close', r))
+}
 await browser.close()
 
 // ---- audio -----------------------------------------------------------------
@@ -104,7 +107,7 @@ const sessToVideo = (st: number) => live.start + (st - live.sess!.a) / rate
 const inputs: string[] = []
 const filters: string[] = []
 const mix: string[] = []
-let k = 0
+let k = 1 // input 0 is the silent video
 for (const sc of timeline) {
   if (!sc.narr || !existsSync(sc.narr.file)) continue
   inputs.push('-i', sc.narr.file)
@@ -130,9 +133,9 @@ for (const x of events) {
   filters.push(`sine=f=${f}:d=0.14:sample_rate=48000,afade=t=out:st=0.02:d=0.12,volume=0.18,adelay=${Math.round(at * 1000)}:all=1[b${b}]`)
   mix.push(`[b${b++}]`)
 }
-filters.push(`${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=longest,atrim=0:${TOTAL.toFixed(2)},alimiter=limit=0.95[aout]`)
+filters.push(`${mix.join('')}amix=inputs=${mix.length}:normalize=0:duration=longest,atrim=0:${TOTAL.toFixed(2)},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aout]`)
 writeFileSync(join(OUT, 'mix.txt'), filters.join(';\n'))
 const final = join(OUT, 'blyrk-demo.mp4')
-const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, ...inputs, '-filter_complex_script', join(OUT, 'mix.txt'),
+const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', silent, ...inputs, '-/filter_complex', join(OUT, 'mix.txt'),
   '-map', '0:v', '-map', '[aout]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', final], { stdio: 'inherit' })
 console.log(r.status === 0 ? `wrote ${final} (${TOTAL.toFixed(1)}s)` : 'audio mix failed')
