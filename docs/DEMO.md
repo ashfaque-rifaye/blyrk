@@ -60,13 +60,14 @@ Built from real captures by `video/render4.ts` (see [video/README.md](../video/R
 | Time | Chapter | What it shows |
 |---|---|---|
 | 0:00 | Words move markets | Kinetic intro over real TradingView / Yahoo Finance / CNN pages; one Fed sentence; "priced in"; the logo |
-| 0:13 | What Blyrk is | Live captions on the lens: the quote, the move, one action |
-| 0:24 | Maya + the R1 ring | A product designer, 60 shares of Northwind Semiconductor; press, swipe, hold |
-| 0:38 | Q4 earnings call | Voice-armed trigger; CFO cuts guidance; trigger fires, sells 30; cash-flow line fires her voice rule; +$73.50 vs. holding; analytics |
-| 1:29 | Ticker lens | "Analyze Nvidia" on real data; two NVDA puts by voice with max loss; short one micro Nasdaq future |
-| 2:05 | Repo rate + Binance | A repo-rate trigger buys in seconds; real Binance Spot Testnet orders from the Fed presser |
+| 0:13 | What Blyrk is | Even AI answers when you ask; Blyrk listens when you can't and acts on your rules. Live captions, the quote, the move, one action |
+| 0:26 | Maya + the R1 ring | A product designer, 60 shares of Northwind Semiconductor; press, swipe, hold |
+| 0:40 | Setup, step by step | The real Connect page, recorded live: the plugin launches on the simulator, Binance Spot Testnet, Telegram and Notion are each tested |
+| 0:53 | Q4 earnings call | Voice-armed trigger; CFO cuts guidance; trigger fires, sells 30; cash-flow line fires her voice rule; +$73.50 vs. holding; analytics |
+| 1:44 | Ticker lens | "Analyze Nvidia" on real data; two NVDA puts by voice with max loss; short one micro Nasdaq future |
+| 2:20 | Binance | Real Binance Spot Testnet orders from the Fed presser |
 | 2:25 | In sync + how it works | Phone, console, Telegram, Notion, audit trail together; the architecture lanes and measured bars |
-| 2:46 | Blyrk | The numbers and the tagline |
+| 2:47 | Blyrk | The numbers and the tagline |
 
 ## Honesty notes for judges
 

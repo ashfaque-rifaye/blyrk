@@ -58,13 +58,13 @@ function sentences(sc) {
 
 // ------------------------------------------------------------ build once
 const CHAPTER = {
-  intro: '00 · WORDS MOVE MARKETS', what: '01 · WHAT BLYRK IS', maya: '02 · MEET MAYA', ring: '03 · THE R1 RING',
-  cmd1: '04 · STOCKS · Q4 EARNINGS CALL', earn2: '04 · STOCKS · Q4 EARNINGS CALL', 'live-e1': '04 · STOCKS · Q4 EARNINGS CALL', earn3: '04 · STOCKS · Q4 EARNINGS CALL',
-  'live-e2': '04 · STOCKS · Q4 EARNINGS CALL', earn4: '04 · STOCKS · Q4 EARNINGS CALL', earn5: '04 · STOCKS · Q4 EARNINGS CALL',
-  analytics: '05 · ANALYTICS', cmd2: '07 · MACRO · REPO RATE', 'live-r1': '07 · MACRO · REPO RATE',
+  intro: '00 · WORDS MOVE MARKETS', what: '01 · WHAT BLYRK IS', maya: '02 · MEET MAYA', ring: '03 · THE R1 RING', setup: '04 · SETUP · ONE MINUTE',
+  cmd1: '05 · STOCKS · Q4 EARNINGS CALL', earn2: '05 · STOCKS · Q4 EARNINGS CALL', 'live-e1': '05 · STOCKS · Q4 EARNINGS CALL', earn3: '05 · STOCKS · Q4 EARNINGS CALL',
+  'live-e2': '05 · STOCKS · Q4 EARNINGS CALL', earn4: '05 · STOCKS · Q4 EARNINGS CALL', earn5: '05 · STOCKS · Q4 EARNINGS CALL',
+  analytics: '06 · ANALYTICS', cmd2: '07 · MACRO · REPO RATE', 'live-r1': '07 · MACRO · REPO RATE',
   crypto: '08 · CRYPTO · BINANCE', sync: '09 · IN SYNC EVERYWHERE', arch: '10 · HOW IT WORKS', outro: '11 · BLYRK',
-  earn5: '04 · STOCKS · Q4 EARNINGS CALL', ana1: '06 · TICKER LENS · NVDA', cmd3: '06 · TICKER LENS · NVDA', ana2: '06 · TICKER LENS · NVDA', cmd4: '06 · OPTIONS · NVDA PUTS',
-  ana3: '06 · OPTIONS · NVDA PUTS', cmd5: '06 · FUTURES · MICRO NASDAQ', fut: '06 · FUTURES · MICRO NASDAQ', 'repo-fill': '07 · MACRO · REPO RATE',
+  earn5: '05 · STOCKS · Q4 EARNINGS CALL', ana1: '07 · TICKER LENS · NVDA', cmd3: '07 · TICKER LENS · NVDA', ana2: '07 · TICKER LENS · NVDA', cmd4: '07 · OPTIONS · NVDA PUTS',
+  ana3: '07 · OPTIONS · NVDA PUTS', cmd5: '07 · FUTURES · MICRO NASDAQ', fut: '07 · FUTURES · MICRO NASDAQ', 'repo-fill': '07 · MACRO · REPO RATE',
 }
 const PLACE = {
   earnings: 'CAFÉ · 4:02 PM · NORTHWIND SEMICONDUCTOR Q4 CALL · INSIDE THE G2',
@@ -107,7 +107,9 @@ function build() {
     <div id="wtitle" class="abs" style="left:80px;top:150px"><div class="cap">EVEN REALITIES G2 · R1</div><div class="grot" style="font-size:76px;font-weight:700;margin-top:14px;line-height:1.05">Live captions,<br><span class="g glow">on the lens.</span></div></div>
     ${['LIVE CAPTIONS|the call you are already listening to', 'THE EXACT QUOTE|word for word, who said it', 'THE MOVE SINCE|price change since the words', 'ONE ACTION|tap the ring, or let a rule fire'].map((c, i) => `<div class="callout" id="wc${i}" style="left:80px;top:${420 + i * 104}px">${c.split('|')[0]}<small>${c.split('|')[1]}</small></div>`).join('')}
     <div class="panel" id="winset" style="left:1060px;top:520px;width:760px;height:380px;background:#000;border-color:rgba(61,255,122,.5)"><img id="wlens" style="width:720px;height:360px;margin:10px 20px;image-rendering:pixelated;mix-blend-mode:screen;filter:drop-shadow(0 0 6px rgba(61,255,122,.8))"><div class="cap" style="left:22px;top:-2px;font-size:13px;color:#7d958a">WHAT THE LENS SHOWS · 576×288 · REAL CAPTURE</div></div>
-    <div id="wno" class="abs grot" style="left:1060px;top:420px;font-size:44px;font-weight:700;color:#fff">No phone. <span class="g">No charts.</span></div>`
+    <div id="wno" class="abs grot" style="left:1060px;top:420px;font-size:44px;font-weight:700;color:#fff">No phone. <span class="g">No charts.</span></div>
+    <div class="callout" id="wv0" style="left:1060px;top:150px;width:780px;border-color:rgba(255,255,255,.35);border-left-color:#fff;color:#fff">EVEN AI<small>Answers when you ask.</small></div>
+    <div class="callout" id="wv1" style="left:1060px;top:262px;width:780px">BLYRK<small>Listens when you can't, and acts on your rules.</small></div>`
   // ---- maya
   $('L-maya').innerHTML = `
     <div id="mbg" class="abs" style="inset:-30px;background-size:cover;background-position:60% center;background-image:url(${D.img.maya})"></div>
@@ -123,6 +125,15 @@ function build() {
     <div class="abs" style="inset:0;background:linear-gradient(270deg,rgba(0,0,0,.92) 0%,rgba(0,0,0,.6) 50%,rgba(0,0,0,.15) 100%)"></div>
     <div class="abs" style="left:1000px;top:150px"><div class="cap" style="position:static">EVEN REALITIES R1 · SMART RING</div><div class="grot" style="font-size:64px;font-weight:700;margin-top:12px">The ring is <span class="g glow">the remote.</span></div></div>
     ${[['PRESS', 'Act now · execute the order', '01'], ['SWIPE', 'Skip a signal · cancel a trigger', '02'], ['HOLD', 'Talk · orders, notes, new triggers', '03'], ['DOUBLE PRESS', 'Wrap up · journal to Notion', '04']].map((g, i) => `<div class="gest" id="rg${i}" style="left:${1000 + (i % 2) * 430}px;top:${330 + Math.floor(i / 2) * 200}px"><i>${g[2]}</i><b>${g[0]}</b><span>${g[1]}</span></div>`).join('')}`
+  // ---- setup: the real Connect page, recorded while it connects for real
+  if (D.setup) {
+    $('L-setup').innerHTML = `
+      <div class="abs" style="inset:0;background:radial-gradient(900px 600px at 30% 40%,rgba(61,255,122,.10),transparent 70%),#020403"></div>
+      <div class="cap" style="left:60px;top:86px">SETUP · STEP BY STEP · REAL CAPTURE</div>
+      <div class="panel" id="supanel" style="left:60px;top:140px;width:1200px;height:675px"><img id="suimg" style="position:absolute;left:0;top:0;width:1200px;height:675px;transform-origin:0 0"><div id="suhl" class="abs" style="border:3px solid #3dff7a;border-radius:10px;box-shadow:0 0 30px rgba(61,255,122,.6)"></div></div>
+      <div class="panel" id="sulens" style="left:1310px;top:140px;width:560px;height:300px;background:#000"><img id="sulensimg" style="width:536px;height:268px;margin:22px 12px 0;image-rendering:pixelated;mix-blend-mode:screen;filter:drop-shadow(0 0 6px rgba(61,255,122,.8))"><div class="cap" style="left:14px;top:4px;font-size:12px;color:#7d958a">ON THE G2 · 576×288 · REAL CAPTURE</div><div id="sulenswait" class="abs mono" style="inset:0;display:grid;place-items:center;font-size:22px;color:#4b6155;letter-spacing:.2em">G2 · NOT CONNECTED</div></div>
+      ${[['1', 'INSTALL ON THE G2', 'Scan the code in the Even Realities app'], ['2', 'BINANCE SPOT TESTNET', 'Signed read-only call · no order placed'], ['3', 'TELEGRAM', 'Test alert delivered to her chat'], ['4', 'NOTION', 'Journal page + 4 playbook rules']].map((r, i) => `<div class="srow" id="sr${i}" style="top:${470 + i * 96}px"><i>${r[0]}</i><b>${r[1]}</b><span>${r[2]}</span></div>`).join('')}`
+  }
   // ---- POV rims: looking out through round panto lenses
   $('rims').innerHTML = `
     <defs>
@@ -235,6 +246,52 @@ function drawWhat(t, sc) {
   setImg($('wlens'), E.base + 'frames/' + f.file)
   set($('winset'), ramp(t, tw(sc, 'exact quote') - 0.3, 0.5), `translateY(${(1 - easeOut((t - tw(sc, 'exact quote') + 0.3) / 0.5)) * 30}px)`)
   set($('wno'), ramp(t, tw(sc, 'one action') + 1.2, 0.3))
+  // What Even AI does on its own vs. what Blyrk adds
+  ;[tw(sc, 'Even AI'), tw(sc, 'Blyrk listens')].forEach((a, i) => set($('wv' + i), ramp(t, a - 0.15, 0.35), `translateX(${(1 - easeOut((t - a + 0.15) / 0.4)) * 40}px)`))
+}
+
+// Setup: film time -> capture time, pinned to the narration ("Scan", "Binance", ...).
+function setupCapT(t, sc) {
+  const s = D.setup.steps
+  const k = [[sc.start, 0], [tw(sc, 'Scan') - 0.2, s.simLaunch - 0.8], [tw(sc, 'opens on the glasses'), s.glassesOk + 0.2], [tw(sc, 'Binance'), s.binanceClick],
+    [tw(sc, 'Telegram'), s.telegramClick], [tw(sc, 'Notion'), s.notionClick], [tw(sc, 'tested live'), s.notionOk + 0.5], [sc.end, s.end]]
+  for (let i = 1; i < k.length; i++) if (t <= k[i][0] || i === k.length - 1) {
+    const [a, ca] = k[i - 1], [b, cb] = k[i]
+    return ca + clamp((t - a) / Math.max(0.01, b - a)) * (cb - ca)
+  }
+}
+function drawSetup(t, sc) {
+  const S = D.setup, s = S.steps, c = setupCapT(t, sc)
+  setImg($('suimg'), S.base + 'page/' + at(S.page, c).file)
+  // camera: whole page, then each card as it is connected, then the whole page again
+  const W = 1200, H = 675, k0 = W / s.viewport[0]
+  const cam = r => { if (!r) return [1, 0, 0]; const z = Math.min(1.75, (W - 60) / (r[2] * k0)); return [z, W / 2 - (r[0] + r[2] / 2) * k0 * z, H / 2 - (r[1] + r[3] / 2) * k0 * z] }
+  const keys = [[0, null], [s.simLaunch - 0.6, s.rects.s1], [s.binanceClick, s.rects.s2], [s.telegramClick, s.rects.s3], [s.notionClick, s.rects.s4], [s.notionOk + 0.7, null]]
+  let i = 0
+  while (i < keys.length - 1 && c >= keys[i + 1][0]) i++
+  const from = cam(keys[Math.max(0, i - 1)][1]), to = cam(keys[i][1]), e = ease((c - keys[i][0]) / 0.7)
+  const v = i === 0 ? to : from.map((x, j) => lerp(x, to[j], e))
+  const x = Math.min(0, Math.max(W - W * v[0], v[1])), y = Math.min(0, Math.max(H - H * v[0], v[2]))
+  $('suimg').style.transform = `translate(${x}px, ${y}px) scale(${v[0]})`
+  set($('supanel'), ramp(t, sc.start, 0.4))
+  // "your keys never leave your own server": the footer line of the page
+  const fr = [28 * k0 - 8, 762 * k0 - 6, 820 * k0 + 16, 30 * k0 + 12]
+  Object.assign($('suhl').style, { left: fr[0] * v[0] + x + 'px', top: fr[1] * v[0] + y + 'px', width: fr[2] * v[0] + 'px', height: fr[3] * v[0] + 'px' })
+  set($('suhl'), ramp(t, tw(sc, 'your keys') - 0.1, 0.3))
+  // the lens: dark until the plugin is up, then the real simulator framebuffer
+  const up = c >= s.simLaunch + 0.3 && S.frames.length > 0
+  if (up) setImg($('sulensimg'), S.base + 'frames/' + at(S.frames, c).file)
+  set($('sulensimg'), up ? 1 : 0)
+  set($('sulenswait'), up ? 0 : 1)
+  set($('sulens'), ramp(t, sc.start + 0.15, 0.4))
+  const st = [[s.simLaunch - 0.6, s.glassesOk], [s.binanceClick, s.binanceOk], [s.telegramClick, s.telegramOk], [s.notionClick, s.notionOk]]
+  st.forEach(([a, b], j) => {
+    const el = $('sr' + j)
+    const on = c >= a && (j === 3 ? c < s.notionOk + 0.7 : c < st[j + 1][0])
+    el.className = 'srow' + (c >= b ? ' done' : '') + (on ? ' on' : '')
+    const a0 = sc.start + 0.3 + j * 0.12
+    set(el, ramp(t, a0, 0.35), `translateX(${(1 - easeOut((t - a0) / 0.4)) * 40}px)`)
+  })
 }
 
 function drawMaya(t, sc) {
@@ -477,7 +534,7 @@ function drawChrome(t, sc) {
 }
 
 // ------------------------------------------------------------ main
-const LAYERS = ['intro', 'what', 'maya', 'ring', 'pov', 'analytics', 'sync', 'arch', 'outro']
+const LAYERS = ['intro', 'what', 'maya', 'ring', 'setup', 'pov', 'analytics', 'sync', 'arch', 'outro']
 window.renderAt = async t => {
   if (!built) build()
   pending = []
@@ -486,7 +543,7 @@ window.renderAt = async t => {
   // display, not visibility: children that set visibility:visible would leak through a hidden parent
   for (const l of LAYERS) { const el = $('L-' + l); el.style.display = l === sc.draw ? 'block' : 'none'; el.style.visibility = 'visible' }
   $('flash').style.opacity = 0
-  const P = { intro: drawIntro, what: drawWhat, maya: drawMaya, ring: drawRing, pov: drawPov, analytics: drawAnalytics, sync: drawSync, arch: drawArch, outro: drawOutro }[sc.draw]
+  const P = { intro: drawIntro, what: drawWhat, maya: drawMaya, ring: drawRing, setup: drawSetup, pov: drawPov, analytics: drawAnalytics, sync: drawSync, arch: drawArch, outro: drawOutro }[sc.draw]
   P(t, sc)
   drawSteps(t, sc)
   drawBeat(t)

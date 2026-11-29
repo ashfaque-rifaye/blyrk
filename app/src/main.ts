@@ -215,6 +215,10 @@ if (created !== 0) {
   await bridge.rebuildPageContainer(new RebuildPageContainer(pageFor('splash', screens.ending())))
 }
 await loadLogo()
+// Setup step 1 on the Connect page turns green once the glasses have drawn their first page.
+const helloG2 = () => void api.hello().catch(() => {})
+helloG2()
+setInterval(helloG2, 10_000)
 
 // ---------------------------------------------------------------------------
 // State

@@ -98,6 +98,8 @@ voScene('intro', 'intro', {}, { lead: 0.45, tail: 0.7 })
 voScene('what', 'what')
 voScene('maya', 'maya')
 voScene('ring', 'ring')
+beat('SET UP IN *ONE* MINUTE.')
+voScene('setup', 'setup', {}, { lead: 0.3, tail: 0.3 })
 const cafe = { bg: 'pov-cafe', story: 'earnings' }
 beat('SAY IT *ONCE*.')
 voScene('cmd1', 'pov', { ...cafe, sess: { sc: 'earnings', a: eArmed - 2.2, b: eArmed + 3.6 } }, { lead: 1.1 })
@@ -122,15 +124,10 @@ voScene('cmd4', 'pov', { ...desk, sess: { sc: 'ticker', a: tCmd[0] - 5.6, b: tCm
 voScene('ana3', 'pov', { ...desk, sess: { sc: 'ticker', a: tCmd[0] + 0.4, b: tTr[0] + 3.2 } })
 voScene('cmd5', 'pov', { ...desk, sess: { sc: 'ticker', a: tCmd[1] - 3.4, b: tCmd[1] + 0.3 } }, { lead: 0.15 })
 beat('PUTS. CALLS. SHORTS. *FUTURES*.', 2.4)
-timeline.push({ id: 'fut', draw: 'pov', start: t, end: t + 3.6, ...desk, sess: { sc: 'ticker', a: tCmd[1] + 0.3, b: tTr[1] + 1.6 } })
-t += 3.6
-const street = { bg: 'pov-street', story: 'repo' }
-beat('*SAME* IDEA. NEW MARKET.')
-voScene('cmd2', 'pov', { ...street, sess: { sc: 'repo', a: rArmed - 0.4, b: rArmed + 2.8 } }, { lead: 1.4 })
-liveScene('live-r1', 'repo', [1], 'GOVERNOR · CENTRAL BANK POLICY STATEMENT', street)
-beat(`BOUGHT IN *SECONDS*.`, 2.2)
-timeline.push({ id: 'repo-fill', draw: 'pov', start: t, end: t + 2.8, ...street, sess: { sc: 'repo', a: rTrades[0].t - 0.3, b: rTrades[0].t + 2.5 } })
-t += 2.8
+timeline.push({ id: 'fut', draw: 'pov', start: t, end: t + 3.2, ...desk, sess: { sc: 'ticker', a: tCmd[1] + 0.3, b: tTr[1] + 1.6 } })
+t += 3.2
+// (The repo-rate segment made room for the setup walkthrough; its capture is still in assets/session/repo.)
+void [rArmed, rTrades]
 beat('*REAL* TESTNET ORDERS.')
 voScene('crypto', 'pov', { bg: 'pov-office', story: 'fomc', sess: { sc: 'fomc', a: fTrades[0].t - 2.6, b: fTrades[0].t + 3.4 } })
 beat('*EVERYWHERE*, AT ONCE.')
@@ -152,9 +149,18 @@ const lensEvents = (s: Sess) => s.events.filter(x => LENS_TYPES.has(x.e.type)).m
   if (e.type === 'analysis') return { t: x.t, type: 'analysis', a: { rsi: e.analysis.rsi, vs: e.analysis.vsVwapPct, iv: e.analysis.iv, trend: e.analysis.trend } }
   return { t: x.t, type: e.type }
 })
+// The setup walkthrough: the Connect page and the lens, recorded by capture-connect.ts.
+const CONNECT = resolve('assets/session/connect')
+const setup = existsSync(join(CONNECT, 'steps.json')) ? {
+  base: '../assets/session/connect/',
+  page: JSON.parse(readFileSync(join(CONNECT, 'page.json'), 'utf8')),
+  frames: JSON.parse(readFileSync(join(CONNECT, 'frames.json'), 'utf8')),
+  steps: JSON.parse(readFileSync(join(CONNECT, 'steps.json'), 'utf8')),
+} : null
+if (!setup) throw new Error('run `npx tsx capture-connect.ts` first')
 const evalRes = JSON.parse(readFileSync(resolve('../server/eval-results.json'), 'utf8'))
 const DATA = {
-  timeline, beats, TOTAL,
+  timeline, beats, TOTAL, setup,
   trigCapT: (ev(E, 'signal').find(x => x.e.signal.trigger)?.t ?? 30) + 1.2,
   fomcQuote: 'A further reduction in December is not a foregone conclusion.',
   sessions: Object.fromEntries(Object.entries(S).map(([k, s]) => [k, { frames: s.frames, surfaces: s.surfaces, base: s.base, lens: lensEvents(s) }])),

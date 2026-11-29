@@ -23,11 +23,13 @@ Built for the <a href="https://dorahacks.io/hackathon/even-realities/detail">Hea
 
 **Blyrk** captions the market event you are listening to, right on the lens. When someone says something that moves your position, it shows **the exact quote, the move since it was said, and one action**. It can pull up a live read on any US stock, and take a voice order on **stocks, shorts, options and futures**. Everything syncs to your phone, a web console, Telegram and Notion, with a tamper-evident audit trail.
 
+**What it does that Even AI can't do on its own:** Even AI answers when you ask. Blyrk listens when you can't: it follows the live call, matches what is said to *your* positions and *your* rules, and places the order (testnet or paper) with Reflex Guard in between.
+
 > Runs fully in the Even Hub simulator with **zero keys** (replays, paper fills, keyword rules). Add keys for Claude, Gemini, Binance Spot Testnet, Telegram and Notion to light up each integration. [Run it in 60 seconds ↓](#run-it-in-60-seconds)
 
 ## Contents
 
-[The problem](#the-problem) · [What it does](#what-it-does) · [Results](#results) · [How it works](#how-it-works) · [On the glasses](#on-the-glasses) · [Scenarios](#scenarios) · [Safety](#safety) · [AI, cost and monitoring](#ai-cost-and-monitoring) · [Run it](#run-it-in-60-seconds) · [Configuration](#configuration) · [API](#api) · [Project layout](#project-layout) · [The demo film](#the-demo-film) · [Hackathon notes](#hackathon-notes)
+[The problem](#the-problem) · [What it does](#what-it-does) · [Results](#results) · [How it works](#how-it-works) · [On the glasses](#on-the-glasses) · [Scenarios](#scenarios) · [Safety](#safety) · [AI, cost and monitoring](#ai-cost-and-monitoring) · [Run it](#run-it-in-60-seconds) · [Connect your accounts](#connect-your-accounts) · [Configuration](#configuration) · [API](#api) · [Project layout](#project-layout) · [The demo film](#the-demo-film) · [Hackathon notes](#hackathon-notes)
 
 ## The problem
 
@@ -222,10 +224,26 @@ npm run simulate
 
 Then in the simulator: the Blyrk logo, a short intro, and the event picker. Pick **▶ Guided tour** and the lens coaches you through the first signal, trigger and fill. Click the canvas to press, double-click to double press, hold for long press (voice).
 
+- **Connect your accounts:** http://localhost:8790/connect/ ([step by step ↓](#connect-your-accounts))
 - **Console:** http://localhost:8790/console/ (desktop or phone)
 - **Broadcast / TV view with the event audio:** http://localhost:8790/broadcast/
 - **Real G2 glasses:** `npx evenhub qr --url http://<your-LAN-ip>:5173` and scan it with the Even Realities app.
 - **Package:** `cd app && npm run pack` builds an `.ehpk`. Set `VITE_API_BASE` to a reachable server first, since the glasses' WebView can't reach `localhost` on your laptop.
+
+## Connect your accounts
+
+Open **http://localhost:8790/connect/** (or *Connect accounts* in the console). Four steps, each checked live against the real service:
+
+<img src="docs/img/connect.jpg" alt="The Blyrk Connect page: G2 installed, Binance Spot Testnet, Telegram and Notion connected" width="100%" />
+
+| Step | What you do | How Blyrk checks it |
+|---|---|---|
+| **1. Put Blyrk on your G2** | Scan the QR code with the **Even Realities app** (same as `npx evenhub qr --url http://<LAN-ip>:5173`), or install the `.ehpk` | The plugin says hello once it has drawn its first page on the glasses; the step turns green |
+| **2. Binance Spot Testnet** | Create an API key at [testnet.binance.vision](https://testnet.binance.vision), paste key and secret | A signed, read-only account call: shows *can trade* and your testnet balances. No order is placed |
+| **3. Telegram** | Paste a bot token from @BotFather, press **Link my chat**, scan the QR or open the bot and tap **Start** | The server sees `/start <code>` from your chat, saves the chat id and sends a welcome. **Send test alert** delivers a real message |
+| **4. Notion** | Create an internal integration, share your journal page with it, paste the token and the page link | Reads the page title, and counts the rules on your playbook page that will arm as word triggers |
+
+Keys are saved on your own server (`server/.env`) and never sent back to the browser; the page only shows masked hints like `••••jf3s`. Every key is optional: skip a step and that part runs in demo or paper mode.
 
 ## Configuration
 
@@ -258,14 +276,17 @@ The server is the single source of truth; every client listens to `GET /api/stre
 | POST | `/api/order` · `/api/trade/:id/undo` | Place an order (session asset or an instrument) · undo |
 | GET / POST / DELETE | `/api/triggers` | List, arm, disarm word triggers |
 | GET | `/api/analytics` · `/api/audit` · `/api/audit/verify` | Session analytics · audit entries · verify the hash chain |
+| GET | `/api/connect/status` · `/api/connect/install-qr` | Setup status (masked) · QR code to install the plugin on the G2 |
+| POST | `/api/connect/binance` · `/api/connect/telegram/link` · `/api/connect/telegram/test` · `/api/connect/notion` | Save (optional) and test each account live |
+| POST | `/api/connect/hello` | The glasses app checking in (setup step 1) |
 
 ## Project layout
 
 | Path | What |
 |---|---|
 | [`app/`](app/) | Glasses app: Vite + TypeScript + Even Hub SDK. `main.ts` (layouts, input, state), `screens.ts` (every lens screen), `companion.ts` (the phone page) |
-| [`server/src/`](server/src/) | `session.ts` (session engine, Reflex Guard, orders, analytics), `analyst.ts` (Claude prompts and schemas), `markets.ts` (market data, technicals, option pricing), `scenarios.ts`, `llm.ts` / `stt.ts` / `usage.ts` (models, metering), `binance.ts`, `telegram.ts`, `notion.ts`, `audit.ts`, `triggers.ts` |
-| [`server/public/`](server/public/) | Blyrk Console, the broadcast page, voiced scenario audio |
+| [`server/src/`](server/src/) | `session.ts` (session engine, Reflex Guard, orders, analytics), `analyst.ts` (Claude prompts and schemas), `markets.ts` (market data, technicals, option pricing), `scenarios.ts`, `llm.ts` / `stt.ts` / `usage.ts` (models, metering), `binance.ts`, `telegram.ts`, `notion.ts`, `connect.ts` (account setup and live checks), `audit.ts`, `triggers.ts` |
+| [`server/public/`](server/public/) | Blyrk Console, the Connect page (`connect/`), the broadcast page, voiced scenario audio |
 | [`brand/`](brand/) | Logo, app icon, G2 splash (288×144), YouTube thumbnail |
 | [`video/`](video/) | The reproducible demo film (see below) |
 | [`docs/`](docs/) | [Submission text](docs/SUBMISSION.md), [demo runbook](docs/DEMO.md), README images, the demo film |
@@ -275,6 +296,7 @@ The server is the single source of truth; every client listens to `GET /api/stre
 The [2:59 film](docs/media/blyrk-demo-720p.mp4) is built from real sessions, not mock-ups:
 
 1. `video/capture.ts <scenario>` drives a fresh Even Hub simulator through a real session (voice-armed trigger, picker, taps) and records the lens at 8 fps, every server event, and the console, phone and analytics pages.
+   `video/capture-connect.ts` records the setup walkthrough: the Connect page while a fresh simulator launches the plugin and each account is tested live.
 2. `video/stage4/` composites each frame: the real lens captures over first-person scenes, pill labels pinned to the lens rows, kinetic titles, the architecture.
 3. `video/render4.ts [--4k]` renders it deterministically with headless Chrome and mixes the voice-over (Gemini TTS, verified word by word against the script), the event audio and the score (Lyria).
 4. For 4K, the photo stills and screenshots are AI-upscaled locally with **Real-ESRGAN** on the GPU and the stage renders at 2× pixel density (3840×2160).

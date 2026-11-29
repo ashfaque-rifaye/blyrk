@@ -24,6 +24,8 @@ Field by field, in the order of the "Create a new Build" form.
 
 Blyrk is a trading co-pilot for **Even Realities G2** glasses and the **R1 ring**. It captions the market event you are listening to, right on the lens, and when someone says something that moves your position, it shows the exact quote, the move since it was said, and one action. It can also pull up a live read on any US stock and take a voice order on stocks, shorts, options and futures. Everything syncs to your phone, a web console, Telegram and Notion, with a tamper-evident audit trail.
 
+**What it does that Even AI can't do on its own:** Even AI answers when you ask. Blyrk listens when you can't: it follows the live call, matches what is said to *your* positions and *your* rules, and places the order (testnet or paper) with Reflex Guard in between.
+
 ### The problem
 
 Markets move on words. One earnings call is about nine thousand words; one sentence in it ("we are lowering guidance") reprices the stock in seconds. People who hold positions have day jobs: by the time they unlock a phone, find the headline, open the broker and size the order, the move is priced in. Glasses are the only screen that is already in front of your eyes when the words are spoken.
@@ -35,6 +37,10 @@ Markets move on words. One earnings call is about nine thousand words; one sente
 3. **Decide in code.** A deterministic rules engine sizes every order; the model only labels words. **Reflex Guard** checks size, pace, stale-quote drift, defined risk and the session loss limit before anything is sent.
 4. **Act.** Crypto orders go to **Binance Spot Testnet** (signed orders, real order ids). Stocks, shorts, options and futures go to a built-in paper broker priced from live market data. A word trigger auto-executes after a 3-second, swipe-to-cancel countdown; anything else is one press of the ring.
 5. **Sync everywhere.** Glasses, the Blyrk page in the Even Realities phone app, the web **Blyrk Console**, **Telegram** (alerts and trade cards with the quote that caused them) and a **Notion** journal per session, plus an append-only **SHA-256 hash-chained audit trail** of who acted: the wearer, a rule, the AI, the guard, or the system.
+
+### Connecting your accounts (about a minute)
+
+The **Connect** page (`/connect/`) walks a new user through four steps, each tested live: (1) scan a QR code with the Even Realities app and Blyrk opens on the G2; (2) paste Binance Spot Testnet keys, checked with a signed read-only account call; (3) link Telegram by tapping Start on the bot, then send a test alert; (4) paste a Notion integration token and journal page, which reads the page and the playbook rules. Keys stay on the user's own server; the page only sees masked hints. The film shows this flow recorded live.
 
 ### Key features
 
@@ -48,7 +54,7 @@ Markets move on words. One earnings call is about nine thousand words; one sente
 ### Results from the demo sessions (real captures, not mock-ups)
 
 - **Q4 earnings call (stock, paper broker):** two word triggers sold 30 and 8 shares into the guidance cut and the cash-flow warning, with no taps: **+$73.50 vs. holding** on a 60-share position.
-- **Repo rate decision (₹, paper broker):** the trigger Maya spoke bought 100 shares seconds after the cut: **+₹4,972 vs. holding**.
+- **Repo rate decision (₹, paper broker):** the trigger Maya spoke bought 100 shares seconds after the cut: **+₹4,972 vs. holding** (in the repo; cut from the film for the setup walkthrough).
 - **Fed press conference (BTC, Binance Spot Testnet):** orders #18664399, #18664459, #18664523.
 - **Ticker lens (real NVDA data, close 11/27):** BUY 2 NVDA 145P 12/04 @ $5.71 (max loss $1,142); SHORT 1 MNQ Dec @ 26,765.
 - **Measured** (`npm run eval`): 22/24 market-moving lines caught, 10/10 trigger paraphrases (including 4 must-not-fire), median 1.4 s from quote to verdict (p90 2.0 s), about $0.002 of AI per session with per-call cost metering and a hard budget.
@@ -64,7 +70,7 @@ Testnet and paper only; no user funds are held. Claude labels what was said; cod
 ### Hackathon requirements
 
 - Public repo with setup instructions: https://github.com/ashfaque-rifaye/blyrk (README: run in the Even Hub simulator with zero keys; add keys to light up each integration).
-- Demo video: 2:59, recorded from the Even Hub simulator and real sessions.
+- Demo video: 2:59, recorded from the Even Hub simulator and real sessions, including the account setup step by step.
 - Built during the hackathon (Nov 23 to 29, 2026); the app was scaffolded from Even Realities' `evenhub-templates/minimal`.
 
 ### Feature requests for the API teams

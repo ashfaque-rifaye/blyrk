@@ -6,6 +6,7 @@ import { subscribe } from './bus.js'
 import { session } from './session.js'
 import { report } from './usage.js'
 import { recent as auditRecent, verify as auditVerify } from './audit.js'
+import { status as connectStatus, hello, lanUrl, qrSvg, connectBinance, telegramLink, telegramTest, connectNotion } from './connect.js'
 
 const app = express()
 app.use(cors())
@@ -120,6 +121,21 @@ app.delete('/api/triggers/:id', wrap(async req => void session.disarm(String(req
 
 // The "TV" view for demos: the event as a viewer sees it, with optional browser speech.
 app.use('/broadcast', express.static(fileURLToPath(new URL('../public/broadcast', import.meta.url))))
+
+// Account setup, step by step (the Connect page): install on the G2, then Binance testnet, Telegram, Notion.
+app.use('/connect', express.static(fileURLToPath(new URL('../public/connect', import.meta.url))))
+app.get('/api/connect/status', (_req, res) => res.json({ ok: true, ...connectStatus() }))
+app.get('/api/connect/install-qr', async (_req, res) => {
+  res.type('image/svg+xml').send(await qrSvg(lanUrl()))
+})
+app.post('/api/connect/hello', (req, res) => {
+  hello(String(req.body?.device ?? 'G2'))
+  res.json({ ok: true })
+})
+app.post('/api/connect/binance', wrap(async req => connectBinance(req.body ?? {})))
+app.post('/api/connect/telegram/link', wrap(async req => telegramLink(req.body ?? {})))
+app.post('/api/connect/telegram/test', wrap(async () => telegramTest()))
+app.post('/api/connect/notion', wrap(async req => connectNotion(req.body ?? {})))
 
 // Typed equivalents of the voice paths (testing / automation).
 app.post('/api/command/text', wrap(async req => void (await session.handleCommand(String(req.body?.text ?? '')))))

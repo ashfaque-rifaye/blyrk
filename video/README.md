@@ -14,6 +14,7 @@ npx tsx capture.ts earnings      # Q4 earnings call: voice-armed trigger, playbo
 npx tsx capture.ts repo          # repo rate decision
 npx tsx capture.ts fomc          # Fed presser, Binance Spot Testnet orders
 npx tsx capture.ts ticker        # "Analyze Nvidia", NVDA puts, a micro Nasdaq short
+npx tsx capture-connect.ts       # setup walkthrough: the Connect page tests each account live while the plugin launches
 
 # 2. Voice-over (from ../server; Gemini TTS on Vertex AI, every take checked against the script)
 TTS_BACKEND=vertex NARR_SET=v3 npm run narrate
@@ -31,6 +32,7 @@ npx tsx render4.ts --mix-only    # re-mix audio onto the last silent render
 | Path | What |
 |---|---|
 | `capture.ts` | Drives a fresh simulator through a scenario (typed voice commands, ring presses) and records the lens at ~8 fps, every server event, and the console, phone, analytics and Even-app pages at ~3 fps |
+| `capture-connect.ts` | Records the Connect page (3200×1800) and the lens while a fresh simulator launches the plugin and Binance testnet, Telegram and Notion are tested live; uses keys already saved on the server, never types them |
 | `stage4/` | The film stage: `renderAt(t)` draws one deterministic frame. Inner-lens POV (real lens captures over first-person scenes), green pill labels pinned to the lens rows, kinetic title beats, check chips, sync grid, the "How Blyrk works" lanes |
 | `render4.ts` | Builds the timeline from the captures (voice-over and live event audio never overlap), renders with headless Chrome on the GPU, mixes voice-over, event audio (conference-line EQ), music and fill blips, loudness-normalized to -15 LUFS |
 | `market.ts` | Screenshots public market pages (TradingView, Yahoo Finance, CNN) for the intro, ads and pop-ups hidden |

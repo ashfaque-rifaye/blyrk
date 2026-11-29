@@ -38,9 +38,10 @@ const YT =
 const MAYA = 'A woman in her early thirties quietly giving a voice command to her smart glasses in a cafe, natural and relaxed. Say exactly these words'
 export const NARRATION3: { id: string; text: string; voice?: string; style?: string }[] = [
   { id: 'intro', text: 'A Fed press conference. An earnings call. A rate decision. Thousands of words, and one sentence moves the price. By the time you have unlocked your phone, it is priced in. So let your glasses listen. This is Blyrk.' },
-  { id: 'what', text: 'Blyrk runs on the Even Realities G2. It captions what you are listening to, right on the lens. When something matters, you get the exact quote, the move, and one action.' },
+  { id: 'what', text: "Blyrk runs on the Even Realities G2. Even AI answers when you ask. Blyrk listens when you can't, and acts on your rules. Live captions on the lens, the exact quote, the move, and one action." },
   { id: 'maya', text: 'This is Maya. She owns sixty shares of Northwind Semiconductor, and its earnings call starts while she is grabbing a coffee.' },
   { id: 'ring', text: 'And she never touches the glasses. The R1 ring is the remote. Press to act, swipe to cancel, hold to talk.' },
+  { id: 'setup', text: 'Setting up takes about a minute. Scan the code in the Even Realities app, and Blyrk opens on the glasses. Then connect Binance testnet, Telegram and Notion. Each one is tested live, and your keys never leave your own server.' },
   { id: 'earn1', text: 'Before the call, she arms a word trigger. Just by saying it.' },
   { id: 'cmd1', text: 'If they mention negative cash flow or drawing on credit, sell another quarter.', voice: 'Leda', style: MAYA },
   { id: 'earn2', text: 'That is a sell order that fires on words, not on price. Her playbook adds one more. Guidance cut, sell half.' },

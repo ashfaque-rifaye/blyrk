@@ -140,6 +140,8 @@ async function post<T = any>(path: string, body?: unknown, raw?: Uint8Array): Pr
 
 export const api = {
   warm: () => post<{ snapshot: Snapshot }>('/api/warm'),
+  // Tells the Connect page the plugin is running on the glasses.
+  hello: () => post('/api/connect/hello', { device: 'G2 · Even Hub' }),
   start: (source: 'demo' | 'mic', scenario?: string, tour = false) =>
     post<{ snapshot: Snapshot }>('/api/session/start', { source, scenario, tour }),
   select: (id: string) => post('/api/scenario', { id }),
